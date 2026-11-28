@@ -39,13 +39,6 @@ type Props = {
 }
 
 /** Vad gästerna ser i varje läge, så att admin vet vad som händer på mobilerna. */
-const GUESTS_SEE: Record<string, string> = {
-  idle: 'Gästerna ser provningen – ingen fråga',
-  playing: 'Gästerna ser ”Lyssna noga …” – ingen timer',
-  open: 'Gästerna ser frågan – de kan byta svar tills tiden är ute',
-  closed: 'Gästerna är tillbaka i provningen',
-}
-
 /**
  * Admin – musikquizet (quizkolumnen i docs/design/AdminKontroll.dc.html), i två
  * steg: *Spela låt* startar låten utan fråga och tid, *Visa fråga* startar tiden.
@@ -158,13 +151,8 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
   }
 
   const shownQuestion = shownId !== undefined && current?.qId === shownId
-  const label = !current
-    ? 'Klart'
-    : state === 'open'
-      ? `${positionLabel(current)} · öppen`
-      : state === 'closed'
-        ? `${positionLabel(current)} · stängd`
-        : `${positionLabel(current)} · nästa att visa`
+  const label = current ? positionLabel(current) : 'Klart'
+  const status = [shownQuestion ? `Svar: ${stats.answered} / ${guestCount}` : null].filter(Boolean)
 
   return (
     <div className="quiz-panel">
@@ -173,16 +161,17 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
           <>
             <div className="quiz-panel__status">
               <span className="eyebrow eyebrow--gold">{label}</span>
-              <span className="muted">
-                Totalt fråga {current.overall} av {plan.length}
-                {shownQuestion && ` · Svar: ${stats.answered} / ${guestCount}`}
-                {left !== null && (
-                  <>
-                    {' · '}
-                    <strong className="quiz-panel__left">{left === 0 ? 'Tiden är ute' : `${left} s kvar`}</strong>
-                  </>
-                )}
-              </span>
+              {(status.length > 0 || left !== null) && (
+                <span className="muted">
+                  {status.join(' · ')}
+                  {left !== null && (
+                    <>
+                      {status.length > 0 && ' · '}
+                      <strong className="quiz-panel__left">{left === 0 ? 'Tiden är ute' : `${left} s kvar`}</strong>
+                    </>
+                  )}
+                </span>
+              )}
             </div>
             <h3 className="quiz-panel__question">{current.question.text}</h3>
             {shownQuestion && current.question.answerType === 'year' ? (
@@ -220,18 +209,11 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
                   )
                 })}
               </ul>
-            ) : (
-              <p className="muted">
-                {state === 'playing' ? 'Visas när du trycker – tiden börjar då.' : 'Frågan visas efter att låten har startat.'}
-              </p>
-            )}
+            ) : null}
           </>
         )}
 
         <Playback current={current} state={state} playback={playback} onReplay={replay} />
-        <p className="quiz-panel__guests" role="status">
-          {GUESTS_SEE[state] ?? ''}
-        </p>
 
         <div className="quiz-panel__actions">
           {shownQuestion && isChoiceQuestion(current?.question) && (
@@ -249,7 +231,6 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
           </Button>
         </div>
         <div className="quiz-panel__secondary">
-          <span className="muted">{control.later}</span>
           {control.side && (
             <Button variant="secondary" size="small" disabled={disabled} onClick={() => void onSide()}>
               {control.side.label}
@@ -263,14 +244,20 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
           <span className="eyebrow">Härnäst</span>
           <ol className="quiz-next">
             {upcoming(plan, current).map((p) => (
-              <li key={p.qId} className={`quiz-next__item${p.startsSong ? ' quiz-next__item--song' : ''}`}>
-                <span className="quiz-next__tag">
-                  {p.startsSong ? `Ny låt · Låt ${p.cue.number} startar` : positionLabel(p)}
-                </span>
+              <li key={p.qId} className="quiz-next__item">
+                <span className="quiz-next__tag">{positionLabel(p)}</span>
                 <span className="quiz-next__text">{p.question.text}</span>
               </li>
             ))}
+            {isLastSong(plan, current) && (
+              <li className="quiz-next__item quiz-next__item--end">
+                <span className="quiz-next__text">Slut på quizet</span>
+              </li>
+            )}
           </ol>
+          {upcoming(plan, current).length === 0 && !isLastSong(plan, current) && (
+            <p className="muted">Sista frågan om den här låten.</p>
+          )}
         </section>
         {shownQuestion && (
           <section aria-label="Väntar på svar">
@@ -304,10 +291,15 @@ async function pauseSpotify() {
   }
 }
 
-/** De närmaste tre frågorna efter den som visas eller ska visas. */
+/** Resten av frågorna om samma låt, efter den som visas eller ska visas. */
 function upcoming(plan: readonly PlannedQuestion[], current: PlannedQuestion | null): PlannedQuestion[] {
-  const start = current ? current.overall : 0
-  return plan.slice(start, start + 3)
+  if (!current) return []
+  return plan.slice(current.overall).filter((p) => p.cue.songId === current.cue.songId)
+}
+
+/** Sant när frågan gäller kvällens sista låt, så att Härnäst kan visa att quizet tar slut efter den. */
+function isLastSong(plan: readonly PlannedQuestion[], current: PlannedQuestion | null): boolean {
+  return !!current && plan[plan.length - 1]?.cue.songId === current.cue.songId
 }
 
 type PlaybackProps = {
@@ -322,18 +314,14 @@ function Playback({ current, state, playback, onReplay }: PlaybackProps) {
   if (!current) return null
   const cue = current.cue
   const result = playback?.cue.songId === cue.songId ? playback : null
-  const through = current.songCount === 1 ? '1 fråga' : `${current.songCount} frågor`
   const started = state !== 'idle'
   return (
     <div className="quiz-playback">
       <div className="quiz-playback__text">
         {!started ? (
           <strong>
-            Låt {cue.number} · {songLabel(cue)} <span className="muted">· inte startad</span>
-          </strong>
-        ) : result?.kind === 'played' ? (
-          <strong>
-            Spelar på Spotify · {songLabel(cue)} <span className="muted">· spelar vidare genom {through}</span>
+            <span className="muted">Nästa låt · </span>
+            {songLabel(cue)}
           </strong>
         ) : result?.kind === 'manual' ? (
           <>
@@ -342,13 +330,14 @@ function Playback({ current, state, playback, onReplay }: PlaybackProps) {
           </>
         ) : (
           <strong>
-            {songLabel(cue)} <span className="muted">· spelar vidare genom {through}</span>
+            <span className="muted">Spelar · </span>
+            {songLabel(cue)}
           </strong>
         )}
       </div>
       {started && (
         <Button variant="secondary" size="small" onClick={onReplay}>
-          Spela låten igen
+          Spela igen
         </Button>
       )}
     </div>
