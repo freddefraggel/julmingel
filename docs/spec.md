@@ -2,9 +2,17 @@
 
 > **Avvikelse från originalet:** repot heter `julmingel`, så sajten ligger på `https://freddefraggel.github.io/julmingel/`. Överallt där specen nedan säger `/glogg/` gäller `/julmingel/` (Vite `base`, QR-länk, Spotify redirect-URI).
 
-**Status:** Spikad 2026-11-24, uppdaterad 2026-11-25 efter testvarvet och 2026-11-27 · Fredrik Hedberg
+**Status:** Spikad 2026-11-24, uppdaterad 2026-11-25 efter testvarvet , 2026-11-27 och 2026-11-28 · Fredrik Hedberg
 **Levande version:** https://claude.ai/artifact/MKN29w97mrS49UYqoebuZp
 **Underlag:** [Kravspec](https://claude.ai/artifact/F2woPSBydp32gg4UvoTQor) · [Designcanvas](https://claude.ai/artifact/9RMonfT3HJ84ksjJFVr3PB) · sammanfattning av designen i [design.md](design.md)
+
+## Ändrat 2026-11-28
+
+- **Årtalsfråga.** En ny svarstyp, `answerType: "year"`, där gästen väljer år på en tidslinje. Frågan har `options: { min, max }` i stället för A–D, och rätt år ligger som heltal i `secret/correct/{qId}` (och kopieras till `reveal/correct`). Svaret `answers/{qId}/{uid}.choice` är då ett heltal. Design: [Julquiz – Vilket år kom låten?](https://claude.ai/artifact/1vcCe8NbHo1x3Lbfk8uFVy).
+- **Poäng.** Vanliga frågor (text och bild) ger 2 poäng för rätt svar i stället för 1. En årtalsfråga ger `max(0, 3 − |choice − correct|)`: 3 poäng för exakt år, 2 för ett år fel, 1 för två år fel, annars 0.
+- **Stjärnor** ges för alla svar som ger poäng, alltså också för årtal som är 1–2 år fel. Tidsgränserna är som förut.
+- **Vikt.** Båda frågetyperna ger drygt 1 poäng per gäst i snitt, så det går bra med många årtalsfrågor. *Förbered kvällen* visar kvällens maxpoäng.
+- **Databasreglerna** validerar `answers` efter frågetyp: A–D för text och bild, ett heltal mellan `options/min` och `options/max` för årtal. Nya regeltester: årtal utanför tidslinjen, årtal med decimaler, bokstav på en årtalsfråga och årtal på en vanlig fråga ska nekas.
 
 ## Ändrat 2026-11-27
 
@@ -86,12 +94,12 @@ Allt för en kväll ligger under `/events/{eventId}` och är uppdelat efter vem 
     criteria/{cId}: { name, order, lowIsGood }
     gloggs/{gId}: { class: "vanlig"|"alkfri", name, description, imageId }
     songs/{sId}: { order, spotifyUri, startMs, secondsPerQuestion }
-    questions/{qId}: { songId, order, text, answerType: "text"|"image",
-                       options: { A, B, C, D } }   ← text eller imageId
+    questions/{qId}: { songId, order, text, answerType: "text"|"image"|"year",
+                       options: { A, B, C, D } }   ← text eller imageId; för "year": { min, max }
   assets/{imageId}: "data:image/webp;base64,…"   ← se Bilder
   secret/                                ← bara admin
     joinCode                             ← kvällens lösenord, ligger i QR-koden
-    correct/{qId}: "A"|"B"|"C"|"D"
+    correct/{qId}: "A"|"B"|"C"|"D"|år   ← år som heltal för årtalsfrågor
     numbers/{class}/{number}: gId       ← serveringsordningen
     quizTimes/{qId}: { openedAt, durationMs }   ← skrivs med live/quiz, för stjärnorna
     leaderboard                          ← hela topplistan före avslöjandet
@@ -106,7 +114,7 @@ Allt för en kväll ligger under `/events/{eventId}` och är uppdelat efter vem 
     correct/{qId}, numbers/{class}/{number}
   guests/{uid}: { name, class, joinCode, joinedAt }
   ratings/{uid}/{number}/{cId}: 1–5     ← numret inom gästens klass, sparas vid varje tryck
-  answers/{qId}/{uid}: { choice, at }    ← at = ServerValue.TIMESTAMP
+  answers/{qId}/{uid}: { choice, at }    ← choice: "A"–"D", eller heltal för årtal; at = ServerValue.TIMESTAMP
   notes/{uid}/{number}: "fritext"       ← egen anteckning per glögg, max 500 tecken
   guesses/{uid}: { map: { number: gId }, locked }   ← fylls i under provningen, låses i gissningssteget
   results/                               ← admin beräknar och skriver
@@ -119,6 +127,8 @@ Allt för en kväll ligger under `/events/{eventId}` och är uppdelat efter vem 
 **Anteckningar.** Under betygen för varje glögg finns ett textfält, ”Egen anteckning”. Texten sparas i `notes/{uid}/{number}` med 600 ms fördröjning efter senaste tangenttryck och när fältet tappar fokus, så inget går förlorat om gästen laddar om. Anteckningen är gästens egen: bara gästen själv och admin kan läsa den, och den visas igen vid gissningen och avslöjandet som stöd (”Du skrev: kanel, för söt”). Den ingår inte i någon beräkning. Ligger kvar under gamla numret vid klassbyte och tas bort tillsammans med betygen.
 
 **Gissning under provningen.** Sist i bedömningen av en glögg finns ”Vilken glögg tror du det är?” med bild och namn för glöggerna i gästens klass, från `config/gloggs`. Ett tryck skriver `guesses/{uid}/map/{number} = gId`; ett nytt tryck byter gissning och ”Vet inte” tar bort den. Gissningen är frivillig och påverkar inte betygen. En glögg som redan är gissad på ett annat nummer visas som ”gissad på nr 3”; väljs den ändå flyttas den hit och nr 3 blir tomt, så varje glögg bara kan vara gissad på ett nummer. Vid gissningssteget i rättningen visas alla gästens gissningar ifyllda; gästen fyller i de tomma, justerar och låser.
+
+**Årtalsfrågor.** Med `answerType: "year"` svarar gästen med ett år i stället för A–D. `options` är då `{ min, max }`, tidslinjens första och sista år, och rätt år ligger som heltal i `secret/correct/{qId}`. Gästen drar på tidslinjen eller finjusterar med − och +; varje byte skrivs som `answers/{qId}/{uid}.choice` (heltal), precis som för vanliga frågor. Admin skapar frågan på *Förbered kvällen* med svarstypen *Årtal*, tidslinjens start och slut och rätt år. Gästerna ser bara tidslinjen, inte var rätt år ligger.
 
 **Gäst-id.** Varje gäst loggas in med Firebase Anonymous Auth. `uid` sparas av SDK:n i mobilens IndexedDB, så en omladdning ger samma gäst – det är sessionen kravspecen ber om. Byter gästen webbläsare blir det en ny användare; admin kan då ta bort dubbletten.
 
@@ -136,7 +146,7 @@ Admin-enheten är den enda som skriver till `live/`; alla mobiler prenumererar p
 
 **Svar.** Mobilen skriver `answers/{qId}/{uid} = { choice, at: ServerValue.TIMESTAMP }` vid varje byte. Databasreglerna godkänner bara skrivningen om frågan är den öppna och `now` är före sluttiden (se Säkerhet). Efter sluttiden avvisas alla skrivningar, så senast sparade svar och dess tidpunkt gäller – precis som kravspecens regel om att stjärnorna räknas från senaste bytet.
 
-**Stjärnor.** Räknas från serverns tidsstämplar, bara för rätt svar:
+**Stjärnor.** Räknas från serverns tidsstämplar, för alla svar som ger poäng – rätt svar på vanliga frågor och årtal som är högst två år fel:
 
 kvar = (openedAt + durationMs − at) / durationMs
 
@@ -147,7 +157,11 @@ kvar = (openedAt + durationMs − at) / durationMs
 | > 0,25 och ≤ 0,50 | 1 |
 | ≤ 0,25 | 0 |
 
-**Poäng och topplista.** 1 poäng per rätt svar. Admin-enheten räknar när rättningen börjar, eftersom den är den enda som kan läsa `secret/correct`, och skriver `results/leaderboard`. Sortering: poäng, sedan stjärnor, sedan namn. Lika poäng och lika stjärnor ger delad placering. Beräkningen är en ren funktion (`score(answers, correct, quizConfig, guests)`, där `quizConfig` är `secret/quizTimes`) som enhetstestas.
+**Poäng och topplista.** Vanliga frågor (text och bild) ger 2 poäng för rätt svar. En årtalsfråga ger
+
+poäng = max(0, 3 − |choice − correct|)
+
+alltså 3 poäng för exakt år, 2 för ett år fel, 1 för två år fel och annars 0. Båda frågetyperna ger drygt 1 poäng per gäst i snitt, så vikten blir ungefär lika och kvällen tål många årtalsfrågor. *Förbered kvällen* visar kvällens maxpoäng (2 per vanlig fråga, 3 per årtalsfråga). Admin-enheten räknar när rättningen börjar, eftersom den är den enda som kan läsa `secret/correct`, och skriver `results/leaderboard`. Sortering: poäng, sedan stjärnor, sedan namn. Lika poäng och lika stjärnor ger delad placering. Beräkningen är en ren funktion (`score(answers, correct, quizConfig, guests)`, där `quizConfig` är `secret/quizTimes`) som enhetstestas.
 
 **Avslöjandet.** `live/wrapup/revealStep` går 0 → 4. Vid steg 0 skriver admin bara plats 5 och nedåt till `results/leaderboard`; vid steg 1–4 läggs 4:an, 3:an, 2:an och vinnaren till, en rad per steg. Topp 4 finns alltså inte i databasen innan de avslöjas – inte ens i nätverkstrafiken – vilket uppfyller ”ingen hint i förväg”. Hela listan hålls i admin-enhetens minne och i `secret/leaderboard`.
 
@@ -229,7 +243,7 @@ Utdrag ur reglerna (fullständig fil: `database.rules.json` i repot):
           "$q": {
             "$uid": {
               ".write": "auth.uid === $uid && root.child('events/' + $e + '/live/quiz/state').val() === 'open' && root.child('events/' + $e + '/live/quiz/qId').val() === $q && now <= root.child('events/' + $e + '/live/quiz/openedAt').val() + root.child('events/' + $e + '/live/quiz/durationMs').val()",
-              ".validate": "newData.child('at').val() === now && newData.child('choice').val().matches(/^[ABCD]$/)"
+              ".validate": "newData.child('at').val() === now && ((root.child('events/' + $e + '/config/questions/' + $q + '/answerType').val() !== 'year' && newData.child('choice').isString() && newData.child('choice').val().matches(/^[ABCD]$/)) || (root.child('events/' + $e + '/config/questions/' + $q + '/answerType').val() === 'year' && newData.child('choice').isNumber() && newData.child('choice').val() % 1 === 0 && newData.child('choice').val() >= root.child('events/' + $e + '/config/questions/' + $q + '/options/min').val() && newData.child('choice').val() <= root.child('events/' + $e + '/config/questions/' + $q + '/options/max').val()))"
             }
           }
         }
@@ -241,7 +255,7 @@ Utdrag ur reglerna (fullständig fil: `database.rules.json` i repot):
 
 Reglerna jämför med respektive läge i stället för en gemensam fas: `ratings` och `notes` kräver `live/tasting/{class}/open == true`, `answers` kräver `live/quiz/state == "open"` och `guesses/map` kräver att provningen i gästens klass är öppen eller att `live/wrapup/step == "guess"`. Att låsa (`locked`) går bara i gissningssteget. Därför kan en gäst ranka, gissa och svara på en fråga under samma minut.
 
-`ratings` valideras också på värde 1–5 och att numret finns i gästens klass; `notes` på sträng med max 500 tecken (tom anteckning tas bort); `guesses` på att glöggen finns i gästens klass, och alla skrivningar nekas när `locked` redan är sant. Att en glögg bara är gissad på ett nummer sköts i klienten. Reglerna testas med Firebase Emulator Suite och `@firebase/rules-unit-testing` innan kvällen: en gäst utan kod, ett svar efter sluttiden, ett svar medan låten spelas men frågan inte visats, ett svar på fel fråga, en läsning av `secret/`, en läsning av någon annans anteckning, en anteckning över 500 tecken, en gissning på en glögg i fel klass och en gissning efter låsning ska alla nekas – och en rankning eller gissning medan en fråga är öppen ska godkännas.
+`answers` valideras efter frågetyp: A–D för text och bild, ett heltal mellan `options/min` och `options/max` för årtal. `ratings` valideras också på värde 1–5 och att numret finns i gästens klass; `notes` på sträng med max 500 tecken (tom anteckning tas bort); `guesses` på att glöggen finns i gästens klass, och alla skrivningar nekas när `locked` redan är sant. Att en glögg bara är gissad på ett nummer sköts i klienten. Reglerna testas med Firebase Emulator Suite och `@firebase/rules-unit-testing` innan kvällen: en gäst utan kod, ett svar efter sluttiden, ett svar medan låten spelas men frågan inte visats, ett svar på fel fråga, en läsning av `secret/`, en läsning av någon annans anteckning, en anteckning över 500 tecken, en gissning på en glögg i fel klass, en gissning efter låsning, ett årtal utanför tidslinjen, ett årtal med decimaler, en bokstav på en årtalsfråga och ett årtal på en vanlig fråga ska alla nekas – och en rankning eller gissning medan en fråga är öppen ska godkännas.
 
 **Missbruk.** Anonymous Auth kan i teorin användas för att skapa många konton, men utan `joinCode` går det inte att skriva något. Admin stänger registreringen (`config/joinOpen = false`) när alla är inne. Firebase App Check med reCAPTCHA är ett tillval som inte behövs för en privat fest.
 

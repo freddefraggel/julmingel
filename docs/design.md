@@ -54,3 +54,12 @@ Admin-enheten, 1280×800:
 | `AdminGlogg.dc.html` | Glöggprovning, detaljvy: serveras nu, nästa, hela ordningen | #12 |
 | `AdminRattning.dc.html` | Rättningsläge | #19 |
 | `AdminTopplista.dc.html` | Avslöja topplistan | #20 |
+
+Årtalsfrågan har en egen canvas: [Julquiz – Vilket år kom låten?](https://claude.ai/artifact/1vcCe8NbHo1x3Lbfk8uFVy). Skärmarna finns inte i `design/`, så canvasen är referensen. Poängen visas för gästen som 3 p exakt rätt, 2 p ett år ifrån och 1 p två år ifrån.
+
+| Skärm | Innehåll | Storlek |
+| --- | --- | --- |
+| Gäst – frågan är öppen | ”Vilket år kom låten?”: valt år i stort, − och + för att finjustera, tidslinje mellan `min` och `max` att dra på, rutor med 3/2/1 p, glöggkopp-timer och ”Sparat – du kan ändra tills tiden är ute” | 390×844 |
+| Gäst – rättning | Rätt år, eget svar (”ett år ifrån”), tidslinje med poängzonerna runt rätt år och markeringar för Du och Rätt, poäng och stjärnor, gästernas snitt | 390×844 |
+| Admin – skapa årtalsfråga | *Förbered kvällen*: svarstypen Text (A–D), Bild (A–D) eller Årtal; tidslinjens start och slut, rätt år, förhandsvisning av tidslinjen | 720×900 |
+| Admin – svar i realtid | Staplar per år med rätt år markerat, antal exakt rätt, antal som får poäng (±2 år) och snittgissning | 720×600 |
