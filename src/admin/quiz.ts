@@ -1,7 +1,8 @@
 // Musikquizet hos admin: frågornas ordning, vad som kommer härnäst och svaren.
 // Rena funktioner utan Firebase, så att de kan testas.
+import { pointsFor } from '../scoring'
 import { songCues, type SongCue } from '../spotify'
-import type { Answer, Choice, EventConfig, Guest, Question } from '../types'
+import type { Answer, AnswerValue, Choice, EventConfig, Guest, Question, YearRange } from '../types'
 
 export const CHOICES: readonly Choice[] = ['A', 'B', 'C', 'D']
 
@@ -69,6 +70,9 @@ export function answerStats(answers: Record<string, Answer> | null | undefined, 
     const choice = answers?.[uid]?.choice
     if (typeof choice === 'string' && choice in counts) {
       counts[choice] += 1
+      answered += 1
+    } else if (typeof choice === 'number') {
+      // Årtalsfrågor: fördelningen per år räknas i yearAnswerStats.
       answered += 1
     } else {
       waiting.push(guest.name)
@@ -172,4 +176,77 @@ export function quizControl(
     side: nextSong(plan, target) ? { kind: 'skip', label: 'Hoppa över låten' } : null,
     later: laterFrom(target),
   }
+}
+
+/** Ett år i fördelningen. `distance` är antal år från rätt år, null utan facit. */
+export type YearBar = { year: number; count: number; distance: number | null }
+
+export type YearAnswerStats = {
+  /** Ett värde per år från `min` till `max`. */
+  bars: YearBar[]
+  /** Flest svar på ett och samma år, för att skala staplarna. */
+  top: number
+  answered: number
+  /** Svarade exakt rätt år. */
+  exact: number
+  /** Inom ±2 år, alltså får poäng. */
+  scoring: number
+  /** Snittet av gissningarna, avrundat till helt år. Null utan svar. */
+  averageYear: number | null
+  /** Hur många år ifrån gästerna var i snitt. Null utan svar eller facit. */
+  averageOff: number | null
+}
+
+/**
+ * Fördelningen av svaren på en årtalsfråga: antal per år, hur många som
+ * hade exakt rätt och fick poäng (±2 år), och snittgissningen. Bara gäster
+ * som finns räknas, och år utanför tidslinjen hamnar i kanten.
+ */
+export function yearAnswerStats(
+  answers: Record<string, Answer> | null | undefined,
+  guests: Record<string, Guest> | null | undefined,
+  range: YearRange,
+  correct: AnswerValue | null | undefined,
+): YearAnswerStats {
+  const min = Math.min(range.min, range.max)
+  const max = Math.max(range.min, range.max)
+  const right = typeof correct === 'number' ? correct : null
+  const bars: YearBar[] = []
+  for (let year = min; year <= max; year++) bars.push({ year, count: 0, distance: right === null ? null : Math.abs(year - right) })
+
+  let answered = 0
+  let exact = 0
+  let scoring = 0
+  let sum = 0
+  let offSum = 0
+  for (const uid of Object.keys(guests ?? {})) {
+    const choice = answers?.[uid]?.choice
+    if (typeof choice !== 'number' || !Number.isFinite(choice)) continue
+    const year = Math.min(max, Math.max(min, Math.round(choice)))
+    bars[year - min]!.count += 1
+    answered += 1
+    sum += choice
+    if (right !== null) {
+      const off = Math.abs(choice - right)
+      offSum += off
+      if (off === 0) exact += 1
+      if (pointsFor(choice, right) > 0) scoring += 1
+    }
+  }
+
+  return {
+    bars,
+    top: bars.reduce((most, bar) => Math.max(most, bar.count), 0),
+    answered,
+    exact,
+    scoring,
+    averageYear: answered ? Math.round(sum / answered) : null,
+    averageOff: answered && right !== null ? offSum / answered : null,
+  }
+}
+
+/** ”4,2 år ifrån”, med en decimal och svenskt decimaltecken. */
+export function formatYearsOff(off: number): string {
+  const rounded = Math.round(off * 10) / 10
+  return `${rounded.toLocaleString('sv-SE', { maximumFractionDigits: 1 })} år ifrån`
 }

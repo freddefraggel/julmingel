@@ -3,7 +3,8 @@ import { showReview, subscribeAnswers, subscribeAssets, subscribeCorrect } from 
 import { formatPosition, replaySong, REVIEW_PLAYBACK, songLabel, startSong, type StartResult } from '../spotify'
 import { optionOf, type Answer, type AnswerValue, type EventConfig, type Guest, type LiveState } from '../types'
 import { Button } from '../ui'
-import { answerStats, CHOICES, positionLabel, quizPlan, type PlannedQuestion } from './quiz'
+import { answerStats, CHOICES, positionLabel, quizPlan, yearAnswerStats, type PlannedQuestion } from './quiz'
+import { YearAnswers } from './YearAnswers'
 import './quiz.css'
 
 type Props = {
@@ -45,7 +46,7 @@ export function ReviewPanel({ eventId, config, live, guests, disabled, save }: P
 
   async function show(target: PlannedQuestion) {
     const right = correct[target.qId]
-    if (!right) return
+    if (right === undefined || right === null) return
     const ok = await save(() => showReview(eventId, target.qId, right))
     // En ny låt i rättningen börjar spela av sig själv, 30 sekunder in med en kort fade-in.
     // Nästa fråga på samma låt rör inte uppspelningen.
@@ -64,6 +65,8 @@ export function ReviewPanel({ eventId, config, live, guests, disabled, save }: P
   const prev = index > 0 ? plan[index - 1] : null
   const next = index < 0 ? plan[0] : (plan[index + 1] ?? null)
   const songs = groupBySong(plan)
+  const year = current?.question.answerType === 'year' ? current.question.options : null
+  const yearStats = year ? yearAnswerStats(answers, guests, year, right) : null
 
   return (
     <div className="quiz-panel review-panel">
@@ -74,7 +77,7 @@ export function ReviewPanel({ eventId, config, live, guests, disabled, save }: P
             <span className="review-nav__name">{songLabel(cue)}</span>
             <div className="review-nav__questions">
               {questions.map((p) => {
-                const missing = !correct[p.qId]
+                const missing = correct[p.qId] === undefined || correct[p.qId] === null
                 return (
                   <button
                     key={p.qId}
@@ -102,37 +105,48 @@ export function ReviewPanel({ eventId, config, live, guests, disabled, save }: P
                 {positionLabel(current)} · totalt {current.overall} av {plan.length}
               </span>
               <strong>
-                {typeof right === 'string' ? stats.counts[right] : 0} av {guestCount} hade rätt
+                {yearStats
+                  ? `${yearStats.scoring} av ${guestCount} fick poäng`
+                  : `${typeof right === 'string' ? stats.counts[right] : 0} av ${guestCount} hade rätt`}
               </strong>
             </div>
             <h3 className="quiz-panel__question">{current.question.text}</h3>
-            <ul className="review-answers" aria-label="Svarsfördelning">
-              {CHOICES.map((choice) => {
-                const isRight = right === choice
-                const option = optionOf(current.question, choice)
-                const count = stats.counts[choice]
-                return (
-                  <li key={choice} className={`review-answer${isRight ? ' review-answer--right' : ''}`}>
-                    <span className="review-answer__letter">{choice}</span>
-                    {current.question.answerType === 'image' ? (
-                      assets[option] ? (
-                        <img className="review-answer__image" src={assets[option]} alt={`Svar ${choice}`} />
+            {year && yearStats ? (
+              <>
+                <p className="year-answers__right">
+                  Rätt år: <strong>{typeof right === 'number' ? right : '–'}</strong>
+                </p>
+                <YearAnswers range={year} stats={yearStats} correct={typeof right === 'number' ? right : undefined} showAverageOff />
+              </>
+            ) : (
+              <ul className="review-answers" aria-label="Svarsfördelning">
+                {CHOICES.map((choice) => {
+                  const isRight = right === choice
+                  const option = optionOf(current.question, choice)
+                  const count = stats.counts[choice]
+                  return (
+                    <li key={choice} className={`review-answer${isRight ? ' review-answer--right' : ''}`}>
+                      <span className="review-answer__letter">{choice}</span>
+                      {current.question.answerType === 'image' ? (
+                        assets[option] ? (
+                          <img className="review-answer__image" src={assets[option]} alt={`Svar ${choice}`} />
+                        ) : (
+                          <span className="review-answer__text muted">Bild {choice}</span>
+                        )
                       ) : (
-                        <span className="review-answer__text muted">Bild {choice}</span>
-                      )
-                    ) : (
-                      <span className="review-answer__text">{option}</span>
-                    )}
-                    <span className="review-answer__bar" aria-hidden="true">
-                      <span style={{ width: `${guestCount ? (count / guestCount) * 100 : 0}%` }} />
-                    </span>
-                    <span className="review-answer__count">
-                      {count} svar{isRight ? ' · rätt' : ''}
-                    </span>
-                  </li>
-                )
-              })}
-            </ul>
+                        <span className="review-answer__text">{option}</span>
+                      )}
+                      <span className="review-answer__bar" aria-hidden="true">
+                        <span style={{ width: `${guestCount ? (count / guestCount) * 100 : 0}%` }} />
+                      </span>
+                      <span className="review-answer__count">
+                        {count} svar{isRight ? ' · rätt' : ''}
+                      </span>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
             <div className="quiz-playback">
               <div className="quiz-playback__text">
                 <strong>Spela låten igen · {songLabel(current.cue)}</strong>
@@ -161,7 +175,7 @@ export function ReviewPanel({ eventId, config, live, guests, disabled, save }: P
             </Button>
           )}
           {next ? (
-            <Button size="large" className="quiz-panel__next" disabled={disabled || !correct[next.qId]} onClick={() => void show(next)}>
+            <Button size="large" className="quiz-panel__next" disabled={disabled || correct[next.qId] === undefined || correct[next.qId] === null} onClick={() => void show(next)}>
               <span className="quiz-panel__next-text">
                 <span>{current ? 'Nästa fråga' : 'Börja med fråga 1'}</span>
                 <span className="quiz-panel__next-sub">
