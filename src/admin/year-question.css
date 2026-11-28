@@ -84,3 +84,30 @@
     gap: 10px;
   }
 }
+
+/* Året från Spotify (#124) */
+.year-question__spotify {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-subtle);
+}
+
+.year-question__spotify strong {
+  color: var(--color-gold);
+}
+
+.year-question__use {
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  color: var(--color-gold);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
