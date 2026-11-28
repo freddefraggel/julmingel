@@ -3,7 +3,7 @@ import type { YearQuestion } from '../types'
 import { middleYear, YearTimeline } from '../ui'
 import './year-answer.css'
 
-/** Svaret sparas så här länge efter att gästen slutat dra. */
+/** Medan gästen drar sparas svaret minst så här ofta, så att det sparade svaret aldrig ligger mer än så efter. */
 export const YEAR_SAVE_DELAY_MS = 300
 
 type Props = {
@@ -32,7 +32,11 @@ export function YearAnswer({ question, saved, onSave, error }: Props) {
   // Har gästen rört tidslinjen? Annars följer valet det sparade svaret när det kommer in.
   const touched = useRef(false)
   const timer = useRef<number | undefined>(undefined)
+  // Året som gästen har dragit till men som inte är skickat än.
+  const pending = useRef<number | null>(null)
   const lastSent = useRef<number | null>(saved)
+  const save = useRef(onSave)
+  save.current = onSave
   const dragging = useRef(false)
   const rangeId = useId()
 
@@ -42,22 +46,31 @@ export function YearAnswer({ question, saved, onSave, error }: Props) {
     // clamp ändras bara med frågan, som har sin egen komponent.
   }, [saved])
 
-  // Tiden är ute eller frågan byts: ett svar som väntar skickas inte.
-  useEffect(() => () => window.clearTimeout(timer.current), [])
-
   function send(y: number) {
     window.clearTimeout(timer.current)
+    timer.current = undefined
+    pending.current = null
     if (y === lastSent.current) return
     lastSent.current = y
-    void onSave(y)
+    void save.current(y)
   }
+
+  /** Skickar året som väntar, om något väntar. */
+  function flush() {
+    if (pending.current !== null) send(pending.current)
+  }
+
+  // Tiden är ute (eller frågan byts) medan gästen drar: skicka det senaste året ändå.
+  // Stjärnorna räknas från när svaret sparades, och databasreglerna nekar det om tiden redan har gått ut (#127).
+  useEffect(() => () => flush(), [])
 
   function slide(y: number) {
     const next = clamp(y)
     touched.current = true
     setYear(next)
-    window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => send(next), YEAR_SAVE_DELAY_MS)
+    pending.current = next
+    // Medan gästen drar: spara minst var 300:e ms, inte först när fingret står still.
+    timer.current ??= window.setTimeout(flush, YEAR_SAVE_DELAY_MS)
   }
 
   function step(delta: number) {
@@ -103,9 +116,11 @@ export function YearAnswer({ question, saved, onSave, error }: Props) {
         }}
         onPointerUp={() => {
           dragging.current = false
+          flush()
         }}
         onPointerCancel={() => {
           dragging.current = false
+          flush()
         }}
       >
         <YearTimeline min={min} max={max} bands={{ year, variant: 'around' }} markers={[{ year, kind: 'selected' }]}>

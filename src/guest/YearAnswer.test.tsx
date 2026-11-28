@@ -76,17 +76,35 @@ describe('Årtalsfrågan på gästens mobil', () => {
     expect(onSave).not.toHaveBeenCalled()
   })
 
-  it('när gästen drar sparas svaret 300 ms efter att hen slutat, en gång', () => {
+  it('medan gästen drar sparas det senaste året minst var 300:e ms', () => {
     renderYear()
     const range = screen.getByLabelText('Välj årtal')
     fireEvent.change(range, { target: { value: '1980' } })
     act(() => vi.advanceTimersByTime(200))
     fireEvent.change(range, { target: { value: '1982' } })
-    act(() => vi.advanceTimersByTime(YEAR_SAVE_DELAY_MS - 1))
+    act(() => vi.advanceTimersByTime(99))
     expect(onSave).not.toHaveBeenCalled()
     act(() => vi.advanceTimersByTime(1))
     expect(onSave).toHaveBeenCalledTimes(1)
     expect(onSave).toHaveBeenCalledWith(1982)
+    // Fortsatt dragning: nästa sparning senast 300 ms senare, med det senaste året.
+    fireEvent.change(range, { target: { value: '1983' } })
+    fireEvent.change(range, { target: { value: '1984' } })
+    act(() => vi.advanceTimersByTime(YEAR_SAVE_DELAY_MS))
+    expect(onSave).toHaveBeenCalledTimes(2)
+    expect(onSave).toHaveBeenLastCalledWith(1984)
+  })
+
+  it('när gästen släpper fingret sparas året direkt', () => {
+    renderYear()
+    const track = trackAt200px()
+    fireEvent.pointerDown(track, { clientX: 0, pointerId: 1 })
+    fireEvent.pointerMove(track, { clientX: 40, pointerId: 1 })
+    fireEvent.pointerUp(track, { pointerId: 1 })
+    expect(onSave).toHaveBeenCalledTimes(1)
+    expect(onSave).toHaveBeenCalledWith(1979)
+    act(() => vi.advanceTimersByTime(1_000))
+    expect(onSave).toHaveBeenCalledTimes(1)
   })
 
   it('trycka och dra var som helst på tidslinjen väljer år där fingret är', () => {
@@ -107,11 +125,19 @@ describe('Årtalsfrågan på gästens mobil', () => {
     expect(onSave).toHaveBeenCalledWith(1995)
   })
 
-  it('ett svar som väntar skickas inte om tiden tar slut (komponenten försvinner)', () => {
+  it('tar tiden slut medan gästen drar skickas det senaste året ändå, en gång (reglerna nekar det om det är för sent)', () => {
     const { unmount } = renderYear()
     fireEvent.change(screen.getByLabelText('Välj årtal'), { target: { value: '1980' } })
     unmount()
+    expect(onSave).toHaveBeenCalledTimes(1)
+    expect(onSave).toHaveBeenCalledWith(1980)
     act(() => vi.advanceTimersByTime(1_000))
+    expect(onSave).toHaveBeenCalledTimes(1)
+  })
+
+  it('inget väntar: inget skickas när komponenten försvinner', () => {
+    const { unmount } = renderYear(1985)
+    unmount()
     expect(onSave).not.toHaveBeenCalled()
   })
 
