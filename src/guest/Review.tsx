@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { subscribeOwnAnswer, subscribeReveal } from '../data'
-import type { Answer, Choice, EventConfig, EventReveal, LiveState } from '../types'
+import { optionOf, type Answer, type AnswerValue, type Choice, type EventConfig, type EventReveal, type LiveState } from '../types'
 import { Garland } from '../ui'
 import { useAsset } from './assets'
 import { questionPosition } from './Quiz'
@@ -41,7 +41,7 @@ export function songTitle(config: EventConfig | null, songId: string, songNumber
 }
 
 /** Poäng hittills: 1 per rätt svar bland frågorna som har rättats. */
-export function pointsSoFar(correct: Record<string, Choice> | undefined, answers: Record<string, Answer | null>): number {
+export function pointsSoFar(correct: Record<string, AnswerValue> | undefined, answers: Record<string, Answer | null>): number {
   return Object.entries(correct ?? {}).filter(([qId, right]) => answers[qId]?.choice === right).length
 }
 
@@ -85,7 +85,7 @@ export function Review({ eventId, uid, config, live }: Props) {
               <ReviewOption
                 key={choice}
                 choice={choice}
-                value={position.question.options[choice]}
+                value={optionOf(position.question, choice)}
                 image={position.question.answerType === 'image'}
                 right={choice === right}
                 mine={answers[qId]?.choice === choice}
@@ -130,7 +130,7 @@ function ReviewOption({ choice, value, image, right, mine }: OptionProps) {
   )
 }
 
-function Verdict({ answer, right }: { answer: Answer | null | undefined; right: Choice }) {
+function Verdict({ answer, right }: { answer: Answer | null | undefined; right: AnswerValue }) {
   if (answer === undefined) return null
   const text = !answer ? 'Du svarade inte på den här.' : answer.choice === right ? 'Rätt! +1 poäng.' : 'Nära! Ingen poäng på den här.'
   return (

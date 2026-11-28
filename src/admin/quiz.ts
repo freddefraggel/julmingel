@@ -67,7 +67,7 @@ export function answerStats(answers: Record<string, Answer> | null | undefined, 
   const waiting: string[] = []
   for (const [uid, guest] of Object.entries(guests ?? {})) {
     const choice = answers?.[uid]?.choice
-    if (choice && choice in counts) {
+    if (typeof choice === 'string' && choice in counts) {
       counts[choice] += 1
       answered += 1
     } else {

@@ -58,14 +58,8 @@ export type Song = {
   secondsPerQuestion: number
 }
 
-export type Question = {
-  songId: string
-  order: number
-  text: string
-  answerType: 'text' | 'image'
-  /** Text, eller imageId när answerType är "image". */
-  options: Record<Choice, string>
-}
+/** En quizfråga: A–D med text eller bilder, eller ett årtal på en tidslinje (#110). */
+export type Question = ChoiceQuestion | YearQuestion
 
 export type EventConfig = {
   name: string
@@ -81,7 +75,7 @@ export type EventConfig = {
 export type EventSecret = {
   /** Kvällens lösenord, ligger i QR-koden. */
   joinCode: string
-  correct?: Record<string, Choice>
+  correct?: Record<string, AnswerValue>
   /** Serveringsordningen: klass → nummer → gId. */
   numbers?: Partial<Record<GuestClass, Record<GloggNumber, string>>>
   /** qId → när frågan öppnades. Skrivs i samma anrop som `live/quiz`, så att stjärnorna kan räknas i efterhand. */
@@ -132,7 +126,7 @@ export type AnsweredCount = { qId: string; count: number; total: number }
 // ── reveal/: admin kopierar hit vid avslöjandet ─────────────────────────────
 
 export type EventReveal = {
-  correct?: Record<string, Choice>
+  correct?: Record<string, AnswerValue>
   numbers?: Partial<Record<GuestClass, Record<GloggNumber, string>>>
 }
 
@@ -150,7 +144,8 @@ export type Rating = 1 | 2 | 3 | 4 | 5
 export type GuestRatings = Record<GloggNumber, Record<string, Rating>>
 
 export type Answer = {
-  choice: Choice
+  /** A–D, eller ett år (heltal) på en årtalsfråga. */
+  choice: AnswerValue
   at: ServerTime
 }
 
@@ -203,3 +198,38 @@ export type GuestNotes = Record<GloggNumber, string>
 
 /** Längsta tillåtna anteckning, samma gräns som i databasreglerna. */
 export const NOTE_MAX_LENGTH = 500
+
+/** Ett svar eller facit: bokstaven A–D, eller ett år (heltal) på en årtalsfråga. */
+export type AnswerValue = Choice | number
+
+/** Tidslinjen i en årtalsfråga, `options` när answerType är "year". */
+export type YearRange = { min: number; max: number }
+
+type QuestionBase = {
+  songId: string
+  order: number
+  text: string
+}
+
+/** Fråga med svaren A–D. */
+export type ChoiceQuestion = QuestionBase & {
+  answerType: 'text' | 'image'
+  /** Text, eller imageId när answerType är "image". */
+  options: Record<Choice, string>
+}
+
+/** Årtalsfråga: gästen väljer ett år mellan `min` och `max`; facit är ett heltal. */
+export type YearQuestion = QuestionBase & {
+  answerType: 'year'
+  options: YearRange
+}
+
+/** Sant för frågor med svaren A–D (text eller bild). */
+export function isChoiceQuestion(question: Question | undefined | null): question is ChoiceQuestion {
+  return !!question && question.answerType !== 'year'
+}
+
+/** Svarstexten (eller imageId) för A–D. Tom för årtalsfrågor, som inte har några alternativ. */
+export function optionOf(question: Question, choice: Choice): string {
+  return isChoiceQuestion(question) ? question.options[choice] : ''
+}

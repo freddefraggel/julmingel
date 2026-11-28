@@ -137,7 +137,7 @@
               ".write": "auth.uid === $uid && root.child('events/' + $e + '/guests/' + $uid).exists() && root.child('events/' + $e + '/live/quiz/state').val() === 'open' && root.child('events/' + $e + '/live/quiz/qId').val() === $q && now <= root.child('events/' + $e + '/live/quiz/openedAt').val() + root.child('events/' + $e + '/live/quiz/durationMs').val()",
               ".validate": "newData.hasChildren(['choice', 'at'])",
               "choice": {
-                ".validate": "newData.isString() && newData.val().matches(/^[ABCD]$/)"
+                ".validate": "(root.child('events/' + $e + '/config/questions/' + $q + '/answerType').val() === 'year' && newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= root.child('events/' + $e + '/config/questions/' + $q + '/options/min').val() && newData.val() <= root.child('events/' + $e + '/config/questions/' + $q + '/options/max').val()) || (root.child('events/' + $e + '/config/questions/' + $q + '/answerType').val() !== 'year' && newData.isString() && newData.val().matches(/^[ABCD]$/))"
               },
               "at": {
                 ".validate": "newData.val() === now"

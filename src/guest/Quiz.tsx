@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { sendAnswer, subscribeOwnAnswer, subscribeServerTimeOffset } from '../data'
 import { starsFor } from '../scoring'
 import { quizTiming } from '../live'
-import type { Answer, Choice, EventConfig, LiveState, QuestionTiming } from '../types'
+import { optionOf, type Answer, type Choice, type EventConfig, type LiveState, type QuestionTiming } from '../types'
 import { CupTimer, Garland, Stars } from '../ui'
 import { useAsset } from './assets'
 
@@ -176,7 +176,7 @@ export function Quiz({ eventId, uid, config, live, onLeave }: Props) {
           <Option
             key={choice}
             choice={choice}
-            value={question.options[choice]}
+            value={optionOf(question, choice)}
             image={question.answerType === 'image'}
             pressed={chosen === choice}
             onPick={() => void choose(choice)}
@@ -266,7 +266,10 @@ function TimeUp({ label, config, live, qId, timing, answer, sameSongNext, onLeav
   const question = config?.questions?.[qId]
   const stars = answer ? starsFor(answer.at, timing) : 0
   const answered = live.answered?.qId === qId ? live.answered : null
-  const text = answer && question && question.answerType === 'text' ? `${answer.choice} · ${question.options[answer.choice]}` : answer?.choice
+  const text =
+    answer && question?.answerType === 'text' && typeof answer.choice === 'string'
+      ? `${answer.choice} · ${question.options[answer.choice]}`
+      : answer?.choice
 
   return (
     <QuizPage label={label} onLeave={onLeave}>

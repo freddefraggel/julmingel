@@ -530,6 +530,58 @@ describe('fullständiga regler', () => {
     })
   })
 
+  describe('årtalsfrågor', () => {
+    const answer = (qId: string, choice: unknown) =>
+      set(ref(db('anna'), `${E}/answers/${qId}/anna`), { choice, at: serverTimestamp() })
+    const openQuestion = (qId: string) =>
+      setLive({ stage: 'evening', quiz: { state: 'open', songId: 's1', qId, openedAt: Date.now(), durationMs: 60_000 } })
+
+    beforeEach(async () => {
+      await seed('config/questions', {
+        q1: { songId: 's1', order: 1, text: 'Vem sjunger?', answerType: 'text', options: { A: 'a', B: 'b', C: 'c', D: 'd' } },
+        q2: { songId: 's1', order: 2, text: 'Vilket år?', answerType: 'year', options: { min: 1970, max: 2020 } },
+      })
+      await seed('secret/correct/q2', 1984)
+    })
+
+    it('godkänner ett helt år på tidslinjen, också ändpunkterna', async () => {
+      await openQuestion('q2')
+      await assertSucceeds(answer('q2', 1984))
+      await assertSucceeds(answer('q2', 1970))
+      await assertSucceeds(answer('q2', 2020))
+    })
+
+    it('nekar ett årtal utanför tidslinjen', async () => {
+      await openQuestion('q2')
+      await assertFails(answer('q2', 1969))
+      await assertFails(answer('q2', 2021))
+    })
+
+    it('nekar ett årtal med decimaler', async () => {
+      await openQuestion('q2')
+      await assertFails(answer('q2', 1984.5))
+    })
+
+    it('nekar en bokstav på en årtalsfråga', async () => {
+      await openQuestion('q2')
+      await assertFails(answer('q2', 'A'))
+      await assertFails(answer('q2', '1984'))
+    })
+
+    it('nekar ett årtal på en vanlig fråga, men godkänner en bokstav', async () => {
+      await openQuestion('q1')
+      await assertFails(answer('q1', 1984))
+      await assertSucceeds(answer('q1', 'B'))
+    })
+
+    it('admin sparar facit som heltal och visar det i rättningen; gäster läser inte secret', async () => {
+      await assertSucceeds(set(ref(db('admin'), `${E}/secret/correct/q2`), 1985))
+      await assertSucceeds(update(ref(db('admin'), E), { 'live/wrapup/qId': 'q2', 'reveal/correct/q2': 1985 }))
+      expect(await read(`${E}/reveal/correct/q2`)).toBe(1985)
+      await assertFails(get(ref(db('anna'), `${E}/secret/correct`)))
+    })
+  })
+
   describe('ratings', () => {
     beforeEach(async () => {
       await setLive({

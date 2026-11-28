@@ -1,11 +1,11 @@
 import { get, ref, update } from 'firebase/database'
-import type { Answer, Choice, EventResults, EventSecret, GuestRatings, QuestionTiming } from '../types'
+import type { Answer, AnswerValue, EventResults, EventSecret, GuestRatings, QuestionTiming } from '../types'
 import { eventPath, subscribe, type OnError } from './db'
 import { firebase } from './firebase'
 
 export type ResultsInput = {
   answers: Record<string, Record<string, Answer>>
-  correct: Record<string, Choice>
+  correct: Record<string, AnswerValue>
   quizTimes: Record<string, QuestionTiming>
   ratings: Record<string, GuestRatings>
   numbers: NonNullable<EventSecret['numbers']>
