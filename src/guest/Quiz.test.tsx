@@ -164,6 +164,22 @@ describe('Quizfrågan', () => {
     expect(screen.getByText(/om svaret ger poäng/)).toBeInTheDocument()
   })
 
+  it('flaggfråga: fyra flaggor med svenska landsnamn, och svaret är en bokstav', async () => {
+    const withFlag: EventConfig = {
+      ...config,
+      questions: {
+        ...config.questions,
+        q4: { songId: 's2', order: 6, text: 'Vilket land kommer artisten från?', answerType: 'flag', options: { A: 'SE', B: 'NO', C: 'DK', D: 'FI' } },
+      },
+    }
+    render(<Quiz eventId="demo" uid="u1" config={withFlag} live={live('q4')} />)
+    expect(screen.getByRole('button', { name: 'A: Sverige' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'D: Finland' })).toHaveTextContent('Finland')
+    await waitFor(() => expect(document.querySelectorAll('.quiz-option__flag img')).toHaveLength(4))
+    fireEvent.click(screen.getByRole('button', { name: 'B: Norge' }))
+    await waitFor(() => expect(mocked.sendAnswer).toHaveBeenCalledWith('demo', 'q4', 'u1', 'B'))
+  })
+
   it('Till provningen lämnar quizvyn', () => {
     const onLeave = vi.fn()
     render(<Quiz eventId="demo" uid="u1" config={config} live={{ stage: 'evening', quiz: { state: 'playing', songId: 's2', qId: 'q1' } }} onLeave={onLeave} />)

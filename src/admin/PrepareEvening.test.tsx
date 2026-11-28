@@ -337,6 +337,38 @@ describe('Musikquiz', () => {
     expect(screen.getByLabelText('Svar A')).toHaveValue('1984')
   })
 
+  it('Flagga: välj land per svar i en sökbar lista, och spara landskoderna', async () => {
+    await open(withQuiz)
+    fireEvent.click(screen.getByRole('button', { name: '+ Fråga till låten' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Flagga' }))
+    expect(screen.getByRole('button', { name: 'Flagga' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.change(screen.getByLabelText('Fråga'), { target: { value: 'Vilket land kommer Abba från?' } })
+    const countries = { A: 'Sverige', B: 'norge', C: 'Danmark', D: 'Finland' } as const
+    for (const [choice, name] of Object.entries(countries)) {
+      fireEvent.change(screen.getByLabelText(`Svar ${choice}`), { target: { value: name } })
+    }
+    expect(screen.getByLabelText('Svar B')).not.toHaveAttribute('aria-invalid')
+    fireEvent.click(screen.getByLabelText('Svar A är rätt'))
+    save()
+    await screen.findByText('Sparat')
+    expect((savedChanges()['config/questions'] as Record<string, unknown>)['ny-questions-1']).toEqual({
+      songId: 's1',
+      order: 2,
+      text: 'Vilket land kommer Abba från?',
+      answerType: 'flag',
+      options: { A: 'SE', B: 'NO', C: 'DK', D: 'FI' },
+    })
+    expect((savedChanges()['secret/correct'] as Record<string, unknown>)['ny-questions-1']).toBe('A')
+  })
+
+  it('Flagga: ett namn som inte är ett land markeras och går inte att spara', async () => {
+    await open(withQuiz)
+    fireEvent.click(screen.getByRole('button', { name: '+ Fråga till låten' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Flagga' }))
+    fireEvent.change(screen.getByLabelText('Svar A'), { target: { value: 'Narnia' } })
+    expect(screen.getByLabelText('Svar A')).toHaveAttribute('aria-invalid', 'true')
+  })
+
   describe('Årtal', () => {
     const withYear: Preparation = {
       ...withQuiz,

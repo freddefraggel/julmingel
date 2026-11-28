@@ -51,6 +51,26 @@ describe('Rättning på mobilen', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Nära! Ingen poäng på den här.')
   })
 
+  it('flaggfråga: flaggor med landsnamn, rätt land och gästens svar', () => {
+    const withFlag: EventConfig = {
+      ...config,
+      questions: {
+        f1: { songId: 's1', order: 1, text: 'Vilket land?', answerType: 'flag', options: { A: 'SE', B: 'NO', C: 'DK', D: 'FI' } },
+      },
+    }
+    mocked.subscribeReveal.mockImplementation((_e, callback) => {
+      callback({ correct: { f1: 'C' } })
+      return () => {}
+    })
+    mocked.subscribeOwnAnswer.mockImplementation((_e, _q, _u, callback) => {
+      callback({ choice: 'A', at: 1 })
+      return () => {}
+    })
+    render(<Review eventId="demo" uid="u1" config={withFlag} live={{ stage: 'wrapup', wrapup: { step: 'review', qId: 'f1' } }} />)
+    const options = screen.getAllByRole('listitem').map((li) => li.textContent)
+    expect(options).toEqual(['ASverigeDitt svar', 'BNorge', 'CDanmarkRätt svar', 'DFinland'])
+  })
+
   it('säger Rätt när gästen hade rätt', () => {
     render(<Review eventId="demo" uid="u1" config={config} live={{ stage: 'wrapup', wrapup: { step: 'review', qId: 'q2' } }} />)
     expect(screen.getByText('Rätt · ditt svar')).toBeInTheDocument()

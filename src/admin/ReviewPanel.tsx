@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { showReview, subscribeAnswers, subscribeAssets, subscribeCorrect } from '../data'
 import { formatPosition, replaySong, REVIEW_PLAYBACK, songLabel, startSong, type StartResult } from '../spotify'
 import { optionOf, type Answer, type AnswerValue, type EventConfig, type Guest, type LiveState } from '../types'
-import { Button } from '../ui'
+import { Button, countryName, Flag } from '../ui'
 import { answerStats, CHOICES, positionLabel, quizPlan, yearAnswerStats, type PlannedQuestion } from './quiz'
 import { YearAnswers } from './YearAnswers'
+import './country-picker.css'
 import './quiz.css'
 
 type Props = {
@@ -133,6 +134,11 @@ export function ReviewPanel({ eventId, config, live, guests, disabled, save }: P
                         ) : (
                           <span className="review-answer__text muted">Bild {choice}</span>
                         )
+                      ) : current.question.answerType === 'flag' ? (
+                        <span className="review-answer__country">
+                          <Flag code={option} />
+                          <span className="review-answer__text">{countryName(option)}</span>
+                        </span>
                       ) : (
                         <span className="review-answer__text">{option}</span>
                       )}

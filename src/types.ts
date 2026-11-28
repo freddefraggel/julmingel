@@ -213,8 +213,8 @@ type QuestionBase = {
 
 /** Fråga med svaren A–D. */
 export type ChoiceQuestion = QuestionBase & {
-  answerType: 'text' | 'image'
-  /** Text, eller imageId när answerType är "image". */
+  answerType: 'text' | 'image' | 'flag'
+  /** Text, imageId när answerType är "image", eller landskod (ISO 3166-1 alpha-2, t.ex. "SE") när den är "flag" (#101). */
   options: Record<Choice, string>
 }
 

@@ -1,0 +1,33 @@
+/* Landsväljare för svarstypen Flagga (#101) */
+.country-picker {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.country-picker__flag {
+  flex-shrink: 0;
+  width: 42px;
+}
+
+.country-picker .input {
+  min-width: 0;
+}
+
+/* Flaggor i kontrollpanelen och rättningen */
+.quiz-answer__country,
+.review-answer__country {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.quiz-answer__country .flag,
+.review-answer__country .flag {
+  flex-shrink: 0;
+  width: 42px;
+}

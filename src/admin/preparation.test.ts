@@ -272,6 +272,7 @@ describe('låtar och frågor', () => {
       answerType: 'text',
       texts: { A: '', B: '', C: '', D: '' },
       images: { A: '', B: '', C: '', D: '' },
+      flags: { A: '', B: '', C: '', D: '' },
       correct: null,
       yearMin: '',
       yearMax: '',
@@ -409,6 +410,60 @@ describe('årtalsfrågor', () => {
     draft.songs[1]!.questions[0]!.answerType = 'image'
     expect(maxPoints(draft.songs)).toBe(10)
     expect(maxPoints([])).toBe(0)
+  })
+})
+
+describe('flaggfrågor', () => {
+  const flagSaved: Saved = {
+    ...quizSaved,
+    config: {
+      ...quizSaved.config!,
+      questions: {
+        ...quizSaved.config!.questions,
+        q4: { songId: 's2', order: 4, text: 'Vilket land kommer artisten från?', answerType: 'flag', options: { A: 'SE', B: 'NO', C: 'DK', D: 'FI' } },
+      },
+    },
+    correct: { ...quizSaved.correct, q4: 'B' },
+  }
+  const flagQuestion = (draft: Draft) => draft.songs[1]!.questions[1]!
+
+  it('toDraft läser landskoderna till flags och rätt svar som bokstav', () => {
+    expect(flagQuestion(toDraft(flagSaved, 'demo'))).toEqual({
+      ...newQuestion('q4'),
+      text: 'Vilket land kommer artisten från?',
+      answerType: 'flag',
+      flags: { A: 'SE', B: 'NO', C: 'DK', D: 'FI' },
+      correct: 'B',
+    })
+  })
+
+  it('toPayload sparar landskoderna som options och rätt svar bara i secret/correct', () => {
+    const payload = toPayload(toDraft(flagSaved, 'demo'))
+    expect(payload['config/questions'].q4).toEqual({
+      songId: 's2',
+      order: 4,
+      text: 'Vilket land kommer artisten från?',
+      answerType: 'flag',
+      options: { A: 'SE', B: 'NO', C: 'DK', D: 'FI' },
+    })
+    expect(payload['secret/correct'].q4).toBe('B')
+  })
+
+  it('byter admin svarstyp finns texterna och länderna kvar var för sig', () => {
+    const q = { ...newQuestion('q'), texts: { A: 'a', B: 'b', C: 'c', D: 'd' }, flags: { A: 'SE', B: 'NO', C: 'DK', D: 'FI' } }
+    expect({ ...q, answerType: 'flag' as const }.flags.A).toBe('SE')
+    expect({ ...q, answerType: 'text' as const }.texts.A).toBe('a')
+  })
+
+  it('problems kräver ett känt land på alla svar och fyra olika länder', () => {
+    const draft = toDraft(flagSaved, 'demo')
+    expect(problems(draft)).toEqual([])
+    flagQuestion(draft).flags = { A: 'SE', B: '', C: 'DK', D: 'FI' }
+    expect(problems(draft)).toContain('Fråga 4 behöver ett land på alla svar A–D.')
+    flagQuestion(draft).flags = { A: 'SE', B: 'XX', C: 'DK', D: 'FI' }
+    expect(problems(draft)).toContain('Fråga 4 behöver ett land på alla svar A–D.')
+    flagQuestion(draft).flags = { A: 'SE', B: 'SE', C: 'DK', D: 'FI' }
+    expect(problems(draft)).toContain('Fråga 4: samma land finns på flera svar.')
   })
 })
 
