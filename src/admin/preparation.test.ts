@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest'
+import { CHOICE_POINTS, YEAR_POINTS } from '../scoring'
 import {
   formatStart,
+  maxPoints,
   move,
   newQuestion,
   newSong,
   parseSeconds,
   parseStart,
+  parseYear,
   problems,
   questionNumber,
   quizSummary,
@@ -13,6 +16,7 @@ import {
   toPayload,
   unusedImages,
   withDefaultCriteria,
+  yearRange,
   type Draft,
   type Saved,
 } from './preparation'
@@ -269,7 +273,142 @@ describe('låtar och frågor', () => {
       texts: { A: '', B: '', C: '', D: '' },
       images: { A: '', B: '', C: '', D: '' },
       correct: null,
+      yearMin: '',
+      yearMax: '',
+      yearCorrect: '',
     })
+  })
+})
+
+describe('årtalsfrågor', () => {
+  const yearSaved: Saved = {
+    ...quizSaved,
+    config: {
+      ...quizSaved.config!,
+      questions: {
+        ...quizSaved.config!.questions,
+        q4: { songId: 's2', order: 4, text: 'Vilket år kom låten?', answerType: 'year', options: { min: 1975, max: 1995 } },
+      },
+    },
+    correct: { ...quizSaved.correct, q4: 1984 },
+  }
+  const yearQuestion = (draft: Draft) => draft.songs[1]!.questions[1]!
+
+  it('toDraft läser tidslinjen från config och rätt år från facit', () => {
+    expect(yearQuestion(toDraft(yearSaved, 'demo'))).toEqual({
+      ...newQuestion('q4'),
+      text: 'Vilket år kom låten?',
+      answerType: 'year',
+      yearMin: '1975',
+      yearMax: '1995',
+      yearCorrect: '1984',
+    })
+  })
+
+  it('toDraft klarar en årtalsfråga utan facit, och ett år som facit på en vanlig fråga', () => {
+    const draft = toDraft({ ...yearSaved, correct: { q1: 1984, q2: 'A', q3: 'C' } }, 'demo')
+    expect(yearQuestion(draft).yearCorrect).toBe('')
+    expect(draft.songs[0]!.questions[0]!.correct).toBeNull()
+  })
+
+  it('toPayload sparar tidslinjen i config och rätt år som heltal bara i secret/correct', () => {
+    const draft = toDraft(yearSaved, 'demo')
+    const q = yearQuestion(draft)
+    q.yearMin = ' 1980 '
+    q.yearMax = '2000'
+    q.yearCorrect = '1990'
+    q.text = ' Vilket år kom låten? '
+    // A–D-fälten finns kvar i utkastet men sparas inte för en årtalsfråga.
+    q.texts = { A: 'a', B: 'b', C: 'c', D: 'd' }
+    q.correct = 'B'
+    const payload = toPayload(draft)
+    expect(payload['config/questions'].q4).toEqual({
+      songId: 's2',
+      order: 4,
+      text: 'Vilket år kom låten?',
+      answerType: 'year',
+      options: { min: 1980, max: 2000 },
+    })
+    expect(payload['secret/correct'].q4).toBe(1990)
+    expect(Number.isInteger(payload['secret/correct'].q4)).toBe(true)
+    expect(JSON.stringify(payload['config/questions'])).not.toMatch(/1990|correct/)
+  })
+
+  it('sparat och läst tillbaka ger samma årtalsfråga', () => {
+    const draft = toDraft(yearSaved, 'demo')
+    const payload = toPayload(draft)
+    const again = toDraft(
+      {
+        config: { name: 'Julmingel', joinOpen: true, songs: payload['config/songs'], questions: payload['config/questions'] },
+        joinCode: 'glogg',
+        numbers: null,
+        correct: payload['secret/correct'],
+      },
+      'demo',
+    )
+    expect(again.songs).toEqual(draft.songs)
+  })
+
+  it('byter fram och tillbaka mellan Text och Årtal utan att tappa något', () => {
+    const draft = toDraft(yearSaved, 'demo')
+    const q = draft.songs[0]!.questions[0]!
+    q.answerType = 'year'
+    q.yearMin = '1980'
+    q.yearMax = '1990'
+    q.yearCorrect = '1984'
+    let payload = toPayload(draft)
+    expect(payload['config/questions'].q1).toMatchObject({ answerType: 'year', options: { min: 1980, max: 1990 } })
+    expect(payload['secret/correct'].q1).toBe(1984)
+    q.answerType = 'text'
+    payload = toPayload(draft)
+    expect(payload['config/questions'].q1).toMatchObject({ answerType: 'text', options: { A: '1984', B: '1985', C: '1986', D: '1987' } })
+    expect(payload['secret/correct'].q1).toBe('A')
+  })
+
+  it('problems godkänner en giltig årtalsfråga', () => {
+    expect(problems(toDraft(yearSaved, 'demo'))).toEqual([])
+  })
+
+  it.each([
+    [['', '1995', '1984'], ['Fråga 4: när tidslinjen börjar ska vara ett helt år, t.ex. 1975.']],
+    [['1975', '1995,5', '1984'], ['Fråga 4: när tidslinjen slutar ska vara ett helt år, t.ex. 1995.']],
+    [['1975', '1995', '1984.5'], ['Fråga 4: rätt år ska vara ett helt år, t.ex. 1984.']],
+    [['1975', '1995', 'åttiofyra'], ['Fråga 4: rätt år ska vara ett helt år, t.ex. 1984.']],
+    [['1995', '1975', '1984'], ['Fråga 4: tidslinjen måste börja före den slutar.']],
+    [['1984', '1984', '1984'], ['Fråga 4: tidslinjen måste börja före den slutar.']],
+    [['1975', '1995', '1974'], ['Fråga 4: rätt år måste ligga på tidslinjen, mellan 1975 och 1995.']],
+    [['1975', '1995', '1996'], ['Fråga 4: rätt år måste ligga på tidslinjen, mellan 1975 och 1995.']],
+    [['1975', '1995', '1975'], []],
+    [['1975', '1995', '1995'], []],
+  ])('problems för början, slut och rätt år %j', ([min, max, correct], expected) => {
+    const draft = toDraft(yearSaved, 'demo')
+    Object.assign(yearQuestion(draft), { yearMin: min, yearMax: max, yearCorrect: correct })
+    expect(problems(draft)).toEqual(expected)
+  })
+
+  it('parseYear tar bara heltal', () => {
+    expect(parseYear(' 1984 ')).toBe(1984)
+    expect(parseYear('1984.0')).toBeNull()
+    expect(parseYear('1e3')).toBeNull()
+    expect(parseYear('')).toBeNull()
+  })
+
+  it('yearRange ger tidslinjen och rätt år bara när allt är giltigt', () => {
+    const q = yearQuestion(toDraft(yearSaved, 'demo'))
+    expect(yearRange(q)).toEqual({ min: 1975, max: 1995, correct: 1984 })
+    expect(yearRange({ ...q, yearCorrect: '2000' })).toBeNull()
+  })
+
+  it('maxPoints ger 2 per fråga med A–D och 3 per årtalsfråga', () => {
+    const draft = toDraft(yearSaved, 'demo')
+    expect(maxPoints(draft.songs)).toBe(3 * CHOICE_POINTS + YEAR_POINTS)
+    expect(maxPoints(draft.songs)).toBe(9)
+    expect(quizSummary(draft.songs)).toBe('Musikquiz · 2 låtar · 4 frågor · max 9 p')
+    draft.songs[0]!.questions[0]!.answerType = 'year'
+    expect(maxPoints(draft.songs)).toBe(10)
+    draft.songs[1]!.questions[0]!.answerType = 'image'
+    expect(maxPoints(draft.songs)).toBe(10)
+    expect(maxPoints([])).toBe(0)
   })
 })
 
@@ -302,9 +441,9 @@ describe('tider och rubrik', () => {
 
   it('quizSummary och questionNumber', () => {
     const draft = toDraft(quizSaved, 'demo')
-    expect(quizSummary(draft.songs)).toBe('Musikquiz · 2 låtar · 3 frågor')
-    expect(quizSummary([])).toBe('Musikquiz · 0 låtar · 0 frågor')
-    expect(quizSummary(draft.songs.slice(1))).toBe('Musikquiz · 1 låt · 1 fråga')
+    expect(quizSummary(draft.songs)).toBe('Musikquiz · 2 låtar · 3 frågor · max 6 p')
+    expect(quizSummary([])).toBe('Musikquiz · 0 låtar · 0 frågor · max 0 p')
+    expect(quizSummary(draft.songs.slice(1))).toBe('Musikquiz · 1 låt · 1 fråga · max 2 p')
     expect(questionNumber(draft.songs, 1, 0)).toBe(3)
   })
 })
