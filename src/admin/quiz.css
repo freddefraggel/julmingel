@@ -145,11 +145,6 @@
   font-size: 14px;
 }
 
-.quiz-panel__guests {
-  font-size: 15px;
-  color: var(--color-text-muted);
-}
-
 .quiz-panel__done {
   flex-grow: 1;
   padding: 16px 20px;
@@ -191,19 +186,17 @@
   border: 2px solid var(--color-surface-2);
 }
 
-.quiz-next__item--song {
+/* Sista raden när quizet tar slut efter den här låten. */
+.quiz-next__item--end {
   border-style: dashed;
   border-color: var(--color-green);
+  color: var(--color-green);
 }
 
 .quiz-next__tag {
   font-size: 13px;
   font-weight: 800;
   color: var(--color-gold);
-}
-
-.quiz-next__item--song .quiz-next__tag {
-  color: var(--color-green);
 }
 
 .quiz-next__text {

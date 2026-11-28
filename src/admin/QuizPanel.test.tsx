@@ -104,7 +104,8 @@ afterEach(() => {
 describe('Musikquizet hos admin: Spela låt, sedan Visa fråga', () => {
   it('idle: Spela låt 1 startar låten utan fråga och utan tid', async () => {
     renderPanel({ stage: 'evening', quiz: { state: 'idle' } })
-    expect(screen.getByText('Gästerna ser provningen – ingen fråga')).toBeInTheDocument()
+    expect(screen.getByText('Låt 1 · fråga 1 av 2')).toBeInTheDocument()
+    expect(screen.getByText('Last Christmas – Wham!')).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Svar' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Spela låt 1' }))
     await waitFor(() => expect(mockedSpotify.startSong).toHaveBeenCalled())
@@ -115,7 +116,11 @@ describe('Musikquizet hos admin: Spela låt, sedan Visa fråga', () => {
 
   it('playing: Visa fråga 1 startar tiden, och låten startas inte igen', async () => {
     renderPanel({ stage: 'evening', quiz: { state: 'playing', songId: 's1', qId: 'q1' } })
-    expect(screen.getByText('Gästerna ser ”Lyssna noga …” – ingen timer')).toBeInTheDocument()
+    // Bara position och fråga: inga förklarande texter medan quizet är igång.
+    expect(screen.getByText('Låt 1 · fråga 1 av 2')).toBeInTheDocument()
+    expect(screen.queryByText(/Visas när du trycker/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Gästerna ser/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Totalt fråga/)).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Visa fråga 1' }))
     await waitFor(() => expect(mocked.openQuestion).toHaveBeenCalledWith('demo', 'q1', 's1', 30_000))
     expect(mockedSpotify.startSong).not.toHaveBeenCalled()
@@ -125,7 +130,7 @@ describe('Musikquizet hos admin: Spela låt, sedan Visa fråga', () => {
     renderPanel(open('q1'))
     expect(primary()).toBeDisabled()
     expect(primary()).toHaveTextContent('Fråga 1 är öppen · 20 s kvar')
-    expect(screen.getByText('Låt 1 · fråga 1 av 2 · öppen')).toBeInTheDocument()
+    expect(screen.getByText('Låt 1 · fråga 1 av 2')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Vilket år släpptes låten?' })).toBeInTheDocument()
     act(() => pushAnswers({ u1: { choice: 'B', at: 96_000 }, u3: { choice: 'A', at: 97_000 } }))
     expect(screen.getByText(/Svar: 2 \/ 3/)).toBeInTheDocument()
@@ -150,7 +155,6 @@ describe('Musikquizet hos admin: Spela låt, sedan Visa fråga', () => {
 
   it('closed: nästa fråga på samma låt visas direkt, utan att låten startas om', async () => {
     renderPanel({ stage: 'evening', quiz: { state: 'closed', songId: 's1', qId: 'q1', openedAt: 60_000, durationMs: 30_000 } })
-    expect(screen.getByText('Gästerna är tillbaka i provningen')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Visa fråga 2 · samma låt' }))
     await waitFor(() => expect(mocked.openQuestion).toHaveBeenCalledWith('demo', 'q2', 's1', 30_000))
     expect(mocked.playSong).not.toHaveBeenCalled()
@@ -219,10 +223,21 @@ describe('Musikquizet hos admin: Spela låt, sedan Visa fråga', () => {
     expect(screen.getByText('Spotify: Ingen Spotify-enhet vald.')).toBeInTheDocument()
   })
 
-  it('Härnäst visar de kommande frågorna och markerar ny låt', () => {
+  it('Härnäst visar bara resten av frågorna om samma låt', () => {
     renderPanel(open('q1'))
     const items = within(screen.getByRole('region', { name: 'Härnäst' })).getAllByRole('listitem')
-    expect(items.map((i) => i.textContent)).toEqual(['Låt 1 · fråga 2 av 2Vem sjunger?', 'Ny låt · Låt 2 startarVad heter låten?'])
+    expect(items.map((i) => i.textContent)).toEqual(['Låt 1 · fråga 2 av 2Vem sjunger?'])
+  })
+
+  it('Härnäst: sista frågan om en låt säger det, och på sista låten syns att quizet tar slut', () => {
+    renderPanel(open('q2'))
+    const next = screen.getByRole('region', { name: 'Härnäst' })
+    expect(within(next).queryAllByRole('listitem')).toHaveLength(0)
+    expect(within(next).getByText('Sista frågan om den här låten.')).toBeInTheDocument()
+    cleanup()
+    renderPanel(open('q3'))
+    const last = within(screen.getByRole('region', { name: 'Härnäst' })).getAllByRole('listitem')
+    expect(last.map((i) => i.textContent)).toEqual(['Slut på quizet'])
   })
 
   it('skriver antalet svar till live/answered åt gästerna, men inte vilka svar', () => {
@@ -240,12 +255,12 @@ describe('Musikquizet hos admin: Spela låt, sedan Visa fråga', () => {
     expect(mocked.setAnsweredCount).not.toHaveBeenCalled()
   })
 
-  it('Spela låten igen startar om låten från början', async () => {
+  it('Spela igen startar om låten från början', async () => {
     renderPanel(open('q2'))
-    fireEvent.click(screen.getByRole('button', { name: 'Spela låten igen' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Spela igen' }))
     await waitFor(() => expect(mockedSpotify.replaySong).toHaveBeenCalled())
     expect(mockedSpotify.replaySong.mock.calls[0]![0]).toMatchObject({ songId: 's1' })
-    expect(await screen.findByText(/Spelar på Spotify · Last Christmas – Wham!/)).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelector('.quiz-playback__text')).toHaveTextContent('Spelar · Last Christmas – Wham!'))
   })
 })
 
