@@ -13,7 +13,7 @@ import {
 import { quizTiming } from '../live'
 import { getDeviceId, getPlaybackMode, isLoggedIn, pause, replaySong, songLabel, startSong, type StartResult } from '../spotify'
 import { isChoiceQuestion, optionOf, type Answer, type AnswerValue, type EventConfig, type Guest, type LiveState } from '../types'
-import { Button } from '../ui'
+import { Button, countryName, Flag } from '../ui'
 import {
   answerStats,
   CHOICES,
@@ -26,6 +26,7 @@ import {
   yearAnswerStats,
 } from './quiz'
 import { YearAnswers } from './YearAnswers'
+import './country-picker.css'
 import './quiz.css'
 
 type Props = {
@@ -207,6 +208,11 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
                         ) : (
                           <span className="muted">Bild saknas</span>
                         )
+                      ) : current.question.answerType === 'flag' ? (
+                        <span className="quiz-answer__country">
+                          <Flag code={option} />
+                          <span className="quiz-answer__text">{countryName(option)}</span>
+                        </span>
                       ) : (
                         <span className="quiz-answer__text">{option}</span>
                       )}

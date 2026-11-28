@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { getDeviceId, getTrackInfo, isLoggedIn, parseTrackLink, pause, startSong, type SongCue } from '../spotify'
 import type { Choice } from '../types'
 import { Button, Card } from '../ui'
+import { CountryPicker } from './CountryPicker'
 import { ImageField } from './ImageField'
 import {
   CHOICES,
@@ -387,6 +388,7 @@ function QuestionEditor({ eventId, number, index, count, question, spotifyUri, a
 const ANSWER_TYPES: readonly { type: DraftQuestion['answerType']; label: string }[] = [
   { type: 'text', label: 'Text (A–D)' },
   { type: 'image', label: 'Bild (A–D)' },
+  { type: 'flag', label: 'Flagga' },
   { type: 'year', label: 'Årtal' },
 ]
 
@@ -425,6 +427,12 @@ function ChoiceAnswers({ eventId, question, assets, onChange, onImage }: ChoiceA
                   src={question.images[choice] ? assets[question.images[choice]] : undefined}
                   onChange={(imageId) => onImage(choice, imageId)}
                 />
+              ) : question.answerType === 'flag' ? (
+                <CountryPicker
+                  label={`Svar ${choice}`}
+                  code={question.flags[choice]}
+                  onPick={(code) => onChange((q) => ({ ...q, flags: { ...q.flags, [choice]: code } }))}
+                />
               ) : (
                 <input
                   className="input"
@@ -438,7 +446,9 @@ function ChoiceAnswers({ eventId, question, assets, onChange, onImage }: ChoiceA
         })}
       </fieldset>
       <span className="prepare__hint">
-        {image ? 'Länk eller uppladdning per svar. ' : ''}Rätt svar sparas bara där gästerna inte kan läsa det.
+        {image ? 'Länk eller uppladdning per svar. ' : ''}
+        {question.answerType === 'flag' ? 'Skriv några bokstäver och välj land. Gästerna ser flaggan och landets namn. ' : ''}
+        Rätt svar sparas bara där gästerna inte kan läsa det.
       </span>
     </>
   )

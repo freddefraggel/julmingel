@@ -3,9 +3,10 @@ import { sendAnswer, subscribeOwnAnswer, subscribeServerTimeOffset } from '../da
 import { starsFor } from '../scoring'
 import { quizTiming } from '../live'
 import { optionOf, type Answer, type AnswerValue, type Choice, type EventConfig, type LiveState, type QuestionTiming } from '../types'
-import { CupTimer, Garland, Stars } from '../ui'
+import { countryName, CupTimer, Flag, Garland, Stars } from '../ui'
 import { useAsset } from './assets'
 import { YearAnswer } from './YearAnswer'
+import './flags.css'
 
 const CHOICES: readonly Choice[] = ['A', 'B', 'C', 'D']
 
@@ -182,13 +183,14 @@ export function Quiz({ eventId, uid, config, live, onLeave }: Props) {
         />
       ) : (
         <>
-          <div className={`quiz-options${question.answerType === 'image' ? ' quiz-options--image' : ''}`}>
+          <div className={`quiz-options${question.answerType === 'image' ? ' quiz-options--image' : question.answerType === 'flag' ? ' quiz-options--flag' : ''}`}>
             {CHOICES.map((choice) => (
               <Option
                 key={choice}
                 choice={choice}
                 value={optionOf(question, choice)}
                 image={question.answerType === 'image'}
+                flag={question.answerType === 'flag'}
                 pressed={chosen === choice}
                 onPick={() => void choose(choice)}
               />
@@ -241,20 +243,28 @@ function QuizPage({ label, children, onLeave, title = true }: QuizPageProps) {
   )
 }
 
-type OptionProps = { choice: Choice; value: string; image: boolean; pressed: boolean; onPick: () => void }
+type OptionProps = { choice: Choice; value: string; image: boolean; flag?: boolean; pressed: boolean; onPick: () => void }
 
-function Option({ choice, value, image, pressed, onPick }: OptionProps) {
+function Option({ choice, value, image, flag = false, pressed, onPick }: OptionProps) {
   const src = useAsset(image ? value : undefined)
+  const name = flag ? countryName(value) : value
   return (
     <button
       type="button"
-      className={`quiz-option${pressed ? ' quiz-option--pressed' : ''}`}
+      className={`quiz-option${pressed ? ' quiz-option--pressed' : ''}${flag ? ' quiz-option--flag' : ''}`}
       aria-pressed={pressed}
-      aria-label={image ? `Svar ${choice}` : `${choice}: ${value}`}
+      aria-label={image ? `Svar ${choice}` : `${choice}: ${name}`}
       onClick={onPick}
     >
       <span className="quiz-option__letter">{choice}</span>
-      {image ? (
+      {flag ? (
+        <>
+          <span className="quiz-option__flag">
+            <Flag code={value} />
+          </span>
+          <span className="quiz-option__text">{name}</span>
+        </>
+      ) : image ? (
         <span className="quiz-option__image">{src ? <img src={src} alt="" /> : <span className="muted">Bild {choice}</span>}</span>
       ) : (
         <span className="quiz-option__text">{value}</span>
@@ -280,8 +290,8 @@ function TimeUp({ label, config, live, qId, timing, answer, sameSongNext, onLeav
   const stars = answer ? starsFor(answer.at, timing) : 0
   const answered = live.answered?.qId === qId ? live.answered : null
   const text =
-    answer && question?.answerType === 'text' && typeof answer.choice === 'string'
-      ? `${answer.choice} · ${question.options[answer.choice]}`
+    answer && (question?.answerType === 'text' || question?.answerType === 'flag') && typeof answer.choice === 'string'
+      ? `${answer.choice} · ${question.answerType === 'flag' ? countryName(question.options[answer.choice]) : question.options[answer.choice]}`
       : answer?.choice
 
   return (

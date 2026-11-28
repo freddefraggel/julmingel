@@ -511,3 +511,17 @@
 .year-timeline__labels .year-timeline__label--highlight {
   color: var(--color-gold);
 }
+
+/* Flaggor (#101): 3:2, med en tunn ram så att vita flaggor syns mot ytan */
+.flag {
+  display: block;
+  aspect-ratio: 3 / 2;
+  width: 100%;
+  object-fit: cover;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--color-border);
+}
+
+.flag--empty {
+  background: var(--color-surface-2);
+}

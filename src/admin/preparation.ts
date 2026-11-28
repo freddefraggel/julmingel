@@ -2,6 +2,7 @@
 // config/ och secret/. Rena funktioner utan Firebase, så att de kan testas.
 import { CHOICE_POINTS, YEAR_POINTS } from '../scoring'
 import { parseTrackLink } from '../spotify'
+import { isCountry } from '../ui/Flag'
 import { isChoiceQuestion, type AnswerValue, type Choice, type Criterion, type EventConfig, type GloggNumber, type GuestClass, type Question, type Song } from '../types'
 
 export const CLASSES: readonly GuestClass[] = ['vanlig', 'alkfri']
@@ -20,6 +21,8 @@ export type DraftQuestion = {
   texts: Options
   /** Svaren som imageId. Sparas när svarstypen är Bild. Båda behålls, så att admin kan byta fram och tillbaka. */
   images: Options
+  /** Svaren som landskoder, t.ex. ”SE”. Sparas när svarstypen är Flagga (#101). */
+  flags: Options
   /** Rätt svar på A–D. Sparas bara i secret/correct. */
   correct: Choice | null
   /** Årtal: tidslinjens första och sista år, som text i fälten. Sparas i config när svarstypen är Årtal. */
@@ -106,6 +109,7 @@ export function newQuestion(qId: string): DraftQuestion {
     answerType: 'text',
     texts: emptyOptions(),
     images: emptyOptions(),
+    flags: emptyOptions(),
     correct: null,
     yearMin: '',
     yearMax: '',
@@ -120,6 +124,11 @@ export function parseStart(text: string): number | null {
   if (clock) return (Number(clock[1]) * 60 + Number(clock[2])) * 1000
   if (/^\d+(\.\d+)?$/.test(t)) return Math.round(Number(t) * 1000)
   return null
+}
+
+/** Svaren A–D som sparas för frågans svarstyp. */
+function optionsFor(q: DraftQuestion): Options {
+  return q.answerType === 'image' ? q.images : q.answerType === 'flag' ? q.flags : q.texts
 }
 
 /** Facit som bokstav, eller null om det saknas eller är ett år. */
@@ -248,13 +257,14 @@ function toDraftSongs(saved: Saved): DraftSong[] {
             }
           }
           const options = { ...emptyOptions(), ...q.options }
-          const image = q.answerType === 'image'
+          const answerType = q.answerType === 'image' || q.answerType === 'flag' ? q.answerType : 'text'
           return {
             ...newQuestion(qId),
             text: q.text ?? '',
-            answerType: image ? 'image' : 'text',
-            texts: image ? emptyOptions() : options,
-            images: image ? options : emptyOptions(),
+            answerType,
+            texts: answerType === 'text' ? options : emptyOptions(),
+            images: answerType === 'image' ? options : emptyOptions(),
+            flags: answerType === 'flag' ? options : emptyOptions(),
             correct: toChoice(correct),
           }
         }),
@@ -303,7 +313,7 @@ export function toPayload(draft: Draft): SavePayload {
         if (range) payload['secret/correct'][q.qId] = range.correct
         continue
       }
-      const source = q.answerType === 'image' ? q.images : q.texts
+      const source = optionsFor(q)
       payload['config/questions'][q.qId] = {
         songId: s.songId,
         order: ++order,
@@ -356,8 +366,12 @@ export function problems(draft: Draft): string[] {
         list.push(...yearProblems(question, q))
         return
       }
-      const source = q.answerType === 'image' ? q.images : q.texts
-      if (CHOICES.some((c) => !source[c].trim()))
+      const source = optionsFor(q)
+      if (q.answerType === 'flag') {
+        if (CHOICES.some((c) => !isCountry(source[c]))) list.push(`${question} behöver ett land på alla svar A–D.`)
+        else if (new Set(CHOICES.map((c) => source[c].toUpperCase())).size < CHOICES.length)
+          list.push(`${question}: samma land finns på flera svar.`)
+      } else if (CHOICES.some((c) => !source[c].trim()))
         list.push(`${question} behöver ${q.answerType === 'image' ? 'en bild' : 'en text'} på alla svar A–D.`)
       if (!q.correct) list.push(`${question}: tryck på det rätta svaret.`)
     })

@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { subscribeOwnAnswer, subscribeReveal } from '../data'
 import { optionOf, type Answer, type AnswerValue, type Choice, type EventConfig, type EventReveal, type LiveState } from '../types'
 import { maxPointsFor, pointsFor } from '../scoring'
-import { Garland } from '../ui'
+import { countryName, Flag, Garland } from '../ui'
 import { useAsset } from './assets'
+import './flags.css'
 import { questionPosition } from './Quiz'
 import { ReviewYear } from './ReviewYear'
 
@@ -105,6 +106,7 @@ export function Review({ eventId, uid, config, live }: Props) {
                     choice={choice}
                     value={optionOf(position.question, choice)}
                     image={position.question.answerType === 'image'}
+                    flag={position.question.answerType === 'flag'}
                     right={choice === right}
                     mine={answers[qId]?.choice === choice}
                   />
@@ -125,9 +127,9 @@ export function Review({ eventId, uid, config, live }: Props) {
   )
 }
 
-type OptionProps = { choice: Choice; value: string; image: boolean; right: boolean; mine: boolean }
+type OptionProps = { choice: Choice; value: string; image: boolean; flag?: boolean; right: boolean; mine: boolean }
 
-function ReviewOption({ choice, value, image, right, mine }: OptionProps) {
+function ReviewOption({ choice, value, image, flag = false, right, mine }: OptionProps) {
   const src = useAsset(image ? value : undefined)
   const classes = ['review-option']
   if (right) classes.push('review-option--right')
@@ -136,7 +138,14 @@ function ReviewOption({ choice, value, image, right, mine }: OptionProps) {
   return (
     <li className={classes.join(' ')}>
       <span className="review-option__letter">{choice}</span>
-      {image ? (
+      {flag ? (
+        <>
+          <span className="review-option__flag">
+            <Flag code={value} />
+          </span>
+          <span className="review-option__text">{countryName(value)}</span>
+        </>
+      ) : image ? (
         src ? (
           <img className="review-option__image" src={src} alt={`Svar ${choice}`} />
         ) : (

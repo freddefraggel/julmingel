@@ -574,6 +574,20 @@ describe('fullständiga regler', () => {
       await assertSucceeds(answer('q1', 'B'))
     })
 
+    it('flaggfråga: svaret är en bokstav A–D, inte ett år eller en landskod', async () => {
+      await seed('config/questions/q3', {
+        songId: 's1',
+        order: 3,
+        text: 'Vilket land?',
+        answerType: 'flag',
+        options: { A: 'SE', B: 'NO', C: 'DK', D: 'FI' },
+      })
+      await openQuestion('q3')
+      await assertFails(answer('q3', 1984))
+      await assertFails(answer('q3', 'SE'))
+      await assertSucceeds(answer('q3', 'C'))
+    })
+
     it('admin sparar facit som heltal och visar det i rättningen; gäster läser inte secret', async () => {
       await assertSucceeds(set(ref(db('admin'), `${E}/secret/correct/q2`), 1985))
       await assertSucceeds(update(ref(db('admin'), E), { 'live/wrapup/qId': 'q2', 'reveal/correct/q2': 1985 }))

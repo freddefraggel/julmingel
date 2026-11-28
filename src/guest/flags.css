@@ -1,0 +1,30 @@
+/* Flaggor som svar hos gästen och i rättningen (#101) */
+.quiz-options--flag {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.quiz-option--flag {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px;
+  text-align: center;
+}
+
+.quiz-option--flag .quiz-option__letter {
+  align-self: flex-start;
+}
+
+.quiz-option__flag {
+  display: block;
+  width: 100%;
+}
+
+.quiz-option--flag .quiz-option__text {
+  font-weight: 800;
+}
+
+.review-option__flag {
+  flex-shrink: 0;
+  width: 54px;
+}
