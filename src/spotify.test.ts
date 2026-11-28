@@ -3,7 +3,9 @@ import {
   codeChallenge,
   formatPosition,
   getTrackInfo,
+  releaseYear,
   isLoggedIn,
+  logout,
   manualInstruction,
   parseTrackLink,
   replaySong,
@@ -26,7 +28,7 @@ const cue: SongCue = {
 }
 
 function storeToken(expiresAt: number) {
-  sessionStorage.setItem('spotify.token', JSON.stringify({ accessToken: 'gammal', refreshToken: 'refresh', expiresAt }))
+  localStorage.setItem('spotify.token', JSON.stringify({ accessToken: 'gammal', refreshToken: 'refresh', expiresAt }))
 }
 
 function json(body: unknown, status = 200) {
@@ -229,7 +231,7 @@ describe('startSong', () => {
     const playCalls = fetchMock.mock.calls.filter(([url]) => String(url).includes('/me/player/play'))
     expect(playCalls.map(([, init]) => authorization(init))).toEqual(['Bearer ny', 'Bearer ny'])
     // Spotify skickade ingen ny refresh-token, så den gamla behålls.
-    expect(JSON.parse(sessionStorage.getItem('spotify.token')!).refreshToken).toBe('refresh')
+    expect(JSON.parse(localStorage.getItem('spotify.token')!).refreshToken).toBe('refresh')
   })
 
   it('loggar ut när refresh-token inte längre fungerar', async () => {
@@ -397,6 +399,7 @@ describe('getTrackInfo', () => {
 
   beforeEach(() => {
     sessionStorage.clear()
+    localStorage.clear()
     fetchMock.mockReset()
     vi.stubGlobal('fetch', fetchMock)
   })
@@ -407,14 +410,16 @@ describe('getTrackInfo', () => {
 
   it('inloggad: titel och artist från Web API', async () => {
     storeToken(Date.now() + 60_000)
-    fetchMock.mockResolvedValue(json({ name: 'Last Christmas', artists: [{ name: 'Wham!' }, { name: 'George Michael' }] }))
-    expect(await getTrackInfo(uri)).toEqual({ title: 'Last Christmas', artist: 'Wham!, George Michael' })
+    fetchMock.mockResolvedValue(
+      json({ name: 'Last Christmas', artists: [{ name: 'Wham!' }, { name: 'George Michael' }], album: { release_date: '1984-12-03' } }),
+    )
+    expect(await getTrackInfo(uri)).toEqual({ title: 'Last Christmas', artist: 'Wham!, George Michael', year: 1984 })
     expect(String(fetchMock.mock.calls[0]![0])).toBe('https://api.spotify.com/v1/tracks/2FRnf9qhLbvw8fu4IBXx78')
   })
 
   it('inte inloggad: bara titeln från oEmbed', async () => {
     fetchMock.mockResolvedValue(json({ title: 'Last Christmas' }))
-    expect(await getTrackInfo(uri)).toEqual({ title: 'Last Christmas', artist: null })
+    expect(await getTrackInfo(uri)).toEqual({ title: 'Last Christmas', artist: null, year: null })
     expect(String(fetchMock.mock.calls[0]![0])).toContain('https://open.spotify.com/oembed?url=')
   })
 
@@ -423,7 +428,24 @@ describe('getTrackInfo', () => {
     fetchMock
       .mockResolvedValueOnce(json({ error: { status: 403, message: 'Forbidden' } }, 403))
       .mockResolvedValueOnce(json({ title: 'Last Christmas' }))
-    expect(await getTrackInfo(uri)).toEqual({ title: 'Last Christmas', artist: null })
+    expect(await getTrackInfo(uri)).toEqual({ title: 'Last Christmas', artist: null, year: null })
+  })
+
+  it('releaseYear läser året ur Spotifys datum med olika precision', () => {
+    expect(releaseYear('1984-12-03')).toBe(1984)
+    expect(releaseYear('1984-12')).toBe(1984)
+    expect(releaseYear('1984')).toBe(1984)
+    expect(releaseYear('')).toBeNull()
+    expect(releaseYear(undefined)).toBeNull()
+  })
+
+  it('inloggningen gäller i alla flikar: token ligger i localStorage, och en gammal i sessionStorage flyttas över', async () => {
+    sessionStorage.setItem('spotify.token', JSON.stringify({ accessToken: 'gammal', refreshToken: 'refresh', expiresAt: Date.now() + 60_000 }))
+    expect(isLoggedIn()).toBe(true)
+    expect(localStorage.getItem('spotify.token')).not.toBeNull()
+    expect(sessionStorage.getItem('spotify.token')).toBeNull()
+    logout()
+    expect(isLoggedIn()).toBe(false)
   })
 
   it('kastar aldrig: null när inget går att hämta eller länken är fel', async () => {

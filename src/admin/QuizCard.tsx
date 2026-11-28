@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { getDeviceId, getTrackInfo, parseTrackLink, pause, startSong, type SongCue } from '../spotify'
+import { getDeviceId, getTrackInfo, isLoggedIn, parseTrackLink, pause, startSong, type SongCue } from '../spotify'
 import type { Choice } from '../types'
 import { Button, Card } from '../ui'
 import { ImageField } from './ImageField'
@@ -195,7 +195,11 @@ export function QuizCard({ eventId, draft, assets, onEdit, onAnswerImage, newId 
               Låt {songIndex + 1} · {song.questions.length === 1 ? '1 fråga' : `${song.questions.length} frågor`}
             </span>
             <span className="prepare__hint" role="status">
-              {looking[song.songId] ? 'Hämtar låtinfo …' : 'Låten spelar vidare mellan frågorna'}
+              {looking[song.songId]
+                ? 'Hämtar låtinfo …'
+                : parseTrackLink(song.link) && !song.artist.trim() && !isLoggedIn()
+                  ? 'Logga in mot Spotify nedan, så hämtas artist och år'
+                  : 'Låten spelar vidare mellan frågorna'}
             </span>
             {preview?.songId === song.songId && preview.kind === 'playing' ? (
               <button type="button" className="song-editor__listen" onClick={() => void stopListening()}>
@@ -308,6 +312,7 @@ export function QuizCard({ eventId, draft, assets, onEdit, onAnswerImage, newId 
               index={questionIndex}
               count={song.questions.length}
               question={question}
+              spotifyUri={parseTrackLink(song.link)}
               assets={assets}
               onChange={(change) => setQuestion(song.songId, question.qId, change)}
               onMove={(step) => setSong(song.songId, (s) => ({ ...s, questions: move(s.questions, questionIndex, step) }))}
@@ -327,6 +332,8 @@ type QuestionEditorProps = {
   index: number
   count: number
   question: DraftQuestion
+  /** Låtens Spotify-länk, till året i årtalsfrågor. */
+  spotifyUri: string | null
   assets: Record<string, string>
   onChange: (change: (q: DraftQuestion) => DraftQuestion) => void
   onMove: (step: -1 | 1) => void
@@ -334,7 +341,7 @@ type QuestionEditorProps = {
   onImage: (choice: Choice, imageId: string) => Promise<void>
 }
 
-function QuestionEditor({ eventId, number, index, count, question, assets, onChange, onMove, onRemove, onImage }: QuestionEditorProps) {
+function QuestionEditor({ eventId, number, index, count, question, spotifyUri, assets, onChange, onMove, onRemove, onImage }: QuestionEditorProps) {
   return (
     <div className="question-editor">
       <div className="question-editor__head">
@@ -369,7 +376,7 @@ function QuestionEditor({ eventId, number, index, count, question, assets, onCha
       </div>
 
       {question.answerType === 'year' ? (
-        <YearQuestion question={question} onChange={onChange} />
+        <YearQuestion question={question} onChange={onChange} spotifyUri={spotifyUri} />
       ) : (
         <ChoiceAnswers eventId={eventId} question={question} assets={assets} onChange={onChange} onImage={onImage} />
       )}

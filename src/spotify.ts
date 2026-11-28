@@ -151,12 +151,24 @@ async function requestToken(body: Record<string, string>): Promise<StoredToken> 
     refreshToken: data.refresh_token ?? body.refresh_token,
     expiresAt: Date.now() + (data.expires_in - 60) * 1000,
   }
-  sessionStorage.setItem(KEY_TOKEN, JSON.stringify(token))
+  localStorage.setItem(KEY_TOKEN, JSON.stringify(token))
   return token
 }
 
+/**
+ * Token ligger i admin-enhetens `localStorage` (#124), så att inloggningen
+ * gäller i alla flikar och efter en omstart, t.ex. när Förbered kvällen öppnas
+ * i en ny flik. En token från tidigare versioner (`sessionStorage`) flyttas över.
+ */
 function storedToken(): StoredToken | null {
-  const raw = sessionStorage.getItem(KEY_TOKEN)
+  let raw = localStorage.getItem(KEY_TOKEN)
+  if (!raw) {
+    raw = sessionStorage.getItem(KEY_TOKEN)
+    if (raw) {
+      localStorage.setItem(KEY_TOKEN, raw)
+      sessionStorage.removeItem(KEY_TOKEN)
+    }
+  }
   return raw ? (JSON.parse(raw) as StoredToken) : null
 }
 
@@ -165,6 +177,7 @@ export function isLoggedIn(): boolean {
 }
 
 export function logout(): void {
+  localStorage.removeItem(KEY_TOKEN)
   sessionStorage.removeItem(KEY_TOKEN)
 }
 
@@ -208,7 +221,18 @@ async function api(path: string, init: RequestInit = {}): Promise<Response> {
 }
 
 /** Titel och artist för en låt, till fälten på Förbered kvällen. */
-export type TrackInfo = { title: string; artist: string | null }
+export type TrackInfo = {
+  title: string
+  artist: string | null
+  /** Albumets utgivningsår enligt Spotify. Bara inloggad; kan vara ett senare år för samlingsalbum och nyutgåvor. */
+  year: number | null
+}
+
+/** ”1984-12-03”, ”1984-12” eller ”1984” → 1984. */
+export function releaseYear(date: string | undefined): number | null {
+  const year = Number(/^(\d{4})/.exec(date ?? '')?.[1])
+  return year > 0 ? year : null
+}
 
 /**
  * Hämtar låtens titel och artist från en `spotify:track:<id>`.
@@ -223,9 +247,9 @@ export async function getTrackInfo(spotifyUri: string): Promise<TrackInfo | null
   if (isLoggedIn()) {
     try {
       const response = await api(`/tracks/${id}`)
-      const data = (await response.json()) as { name?: string; artists?: { name?: string }[] }
+      const data = (await response.json()) as { name?: string; artists?: { name?: string }[]; album?: { release_date?: string } }
       const artist = (data.artists ?? []).map((a) => a.name).filter(Boolean).join(', ')
-      if (data.name) return { title: data.name, artist: artist || null }
+      if (data.name) return { title: data.name, artist: artist || null, year: releaseYear(data.album?.release_date) }
     } catch {
       // Prova oEmbed i stället.
     }
@@ -235,7 +259,7 @@ export async function getTrackInfo(spotifyUri: string): Promise<TrackInfo | null
     const response = await fetch(url)
     if (!response.ok) return null
     const data = (await response.json()) as { title?: string }
-    return data.title ? { title: data.title, artist: null } : null
+    return data.title ? { title: data.title, artist: null, year: null } : null
   } catch {
     return null
   }

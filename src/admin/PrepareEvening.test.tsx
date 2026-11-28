@@ -356,6 +356,51 @@ describe('Musikquiz', () => {
       fireEvent.change(screen.getByLabelText('Rätt år'), { target: { value: correct } })
     }
 
+    const loginSpotify = () =>
+      localStorage.setItem('spotify.token', JSON.stringify({ accessToken: 'a', refreshToken: 'r', expiresAt: Date.now() + 60_000 }))
+
+    it('inloggad mot Spotify: rätt år hämtas från låten, och tidslinjen blir 15 år före och efter', async () => {
+      loginSpotify()
+      vi.mocked(spotify.getTrackInfo).mockResolvedValue({ title: 'Last Christmas', artist: 'Wham!', year: 1984 })
+      await open(withQuiz)
+      fireEvent.click(screen.getByRole('button', { name: '+ Fråga till låten' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Årtal' }))
+      await waitFor(() => expect(screen.getByLabelText('Rätt år')).toHaveValue('1984'))
+      expect(spotify.getTrackInfo).toHaveBeenCalledWith(TRACK)
+      expect(screen.getByLabelText('Tidslinjen börjar')).toHaveValue('1969')
+      expect(screen.getByLabelText('Tidslinjen slutar')).toHaveValue('1999')
+      expect(screen.getByText(/albumets utgivningsår/)).toHaveTextContent('Spotify: 1984')
+      expect(screen.getByRole('region', { name: 'Förhandsvisning' })).toHaveTextContent('31 år på tidslinjen')
+      // Admin ändrar rätt år: Använd 1984 tar tillbaka Spotifys år.
+      fireEvent.change(screen.getByLabelText('Rätt år'), { target: { value: '1986' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Använd 1984' }))
+      expect(screen.getByLabelText('Rätt år')).toHaveValue('1984')
+    })
+
+    it('inte inloggad: säger var man loggar in för att hämta året', async () => {
+      await open(withQuiz)
+      fireEvent.click(screen.getByRole('button', { name: '+ Fråga till låten' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Årtal' }))
+      expect(screen.getByText('Logga in mot Spotify i rutan Spotify nedan, så hämtas året från låten.')).toBeInTheDocument()
+      expect(spotify.getTrackInfo).not.toHaveBeenCalled()
+    })
+
+    it('skriver admin rätt år själv förifylls tidslinjen med 15 år före och efter när fältet lämnas', async () => {
+      await open(withQuiz)
+      fireEvent.click(screen.getByRole('button', { name: '+ Fråga till låten' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Årtal' }))
+      fireEvent.change(screen.getByLabelText('Rätt år'), { target: { value: '1984' } })
+      expect(screen.getByLabelText('Tidslinjen börjar')).toHaveValue('')
+      fireEvent.blur(screen.getByLabelText('Rätt år'))
+      expect(screen.getByLabelText('Tidslinjen börjar')).toHaveValue('1969')
+      expect(screen.getByLabelText('Tidslinjen slutar')).toHaveValue('1999')
+      // En tidslinje som admin redan har fyllt i ändras inte.
+      fireEvent.change(screen.getByLabelText('Tidslinjen börjar'), { target: { value: '1975' } })
+      fireEvent.change(screen.getByLabelText('Rätt år'), { target: { value: '1985' } })
+      fireEvent.blur(screen.getByLabelText('Rätt år'))
+      expect(screen.getByLabelText('Tidslinjen börjar')).toHaveValue('1975')
+    })
+
     it('skapar en årtalsfråga med förhandsvisning och sparar rätt år bara i secret/correct', async () => {
       await open(withQuiz)
       fireEvent.click(screen.getByRole('button', { name: '+ Fråga till låten' }))
@@ -367,7 +412,7 @@ describe('Musikquiz', () => {
 
       const preview = screen.getByRole('region', { name: 'Förhandsvisning' })
       expect(preview).toHaveTextContent('21 år på tidslinjen')
-      expect(preview).toHaveTextContent('Gästerna ser bara tidslinjen – inte var rätt år ligger. Lägg gärna rätt år en bit från mitten.')
+      expect(preview).toHaveTextContent('Gästerna ser bara tidslinjen – inte var rätt år ligger. Flytta gärna början eller slutet några år, så att rätt år inte hamnar mitt på.')
       expect(preview.querySelector('.year-timeline--scored')).not.toBeNull()
       expect(preview.querySelector('.year-timeline__label--highlight')).toHaveTextContent('1984')
       expect(screen.getByText('Poäng: 3 för exakt år, 2 för ett år ifrån, 1 för två år ifrån.')).toBeInTheDocument()
@@ -459,7 +504,7 @@ describe('Låtinfo från Spotify-länken', () => {
   const link = 'https://open.spotify.com/track/2FRnf9qhLbvw8fu4IBXx78?si=x'
 
   it('fyller i titel och artist när en ny länk klistras in', async () => {
-    vi.mocked(spotify.getTrackInfo).mockResolvedValue({ title: 'Last Christmas', artist: 'Wham!' })
+    vi.mocked(spotify.getTrackInfo).mockResolvedValue({ title: 'Last Christmas', artist: 'Wham!', year: 1984 })
     await open()
     fireEvent.click(within(screen.getByRole('heading', { name: /^Musikquiz/ }).closest('.card') as HTMLElement).getByRole('button', { name: '+ Ny låt' }))
     fireEvent.change(screen.getByLabelText('Spotify-länk'), { target: { value: link } })
@@ -471,7 +516,7 @@ describe('Låtinfo från Spotify-länken', () => {
   })
 
   it('skriver aldrig över det admin har skrivit', async () => {
-    vi.mocked(spotify.getTrackInfo).mockResolvedValue({ title: 'Last Christmas', artist: 'Wham!' })
+    vi.mocked(spotify.getTrackInfo).mockResolvedValue({ title: 'Last Christmas', artist: 'Wham!', year: 1984 })
     await open()
     fireEvent.click(within(screen.getByRole('heading', { name: /^Musikquiz/ }).closest('.card') as HTMLElement).getByRole('button', { name: '+ Ny låt' }))
     fireEvent.change(screen.getByLabelText('Titel (för reservläget)'), { target: { value: 'Min titel' } })
