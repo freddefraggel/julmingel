@@ -18,12 +18,19 @@ type SpotifyYear =
   | { kind: 'found'; year: number }
   | { kind: 'missing' }
 
-/** Tidslinjen förifylls med så här många år före och efter rätt år. */
-export const DEFAULT_YEARS_AROUND = 15
+/** Längden på den förifyllda tidslinjen, i år. */
+export const DEFAULT_SPAN = 30
+/** Rätt år hamnar minst så här många år från tidslinjens ändar. */
+const EDGE_MARGIN = 5
 
-/** Förvald tidslinje: 15 år före och 15 år efter rätt år. */
-export function suggestRange(year: number): { min: number; max: number } {
-  return { min: year - DEFAULT_YEARS_AROUND, max: year + DEFAULT_YEARS_AROUND }
+/**
+ * Förvald tidslinje på 30 år, med rätt år på ett slumpat ställe 5–25 år från
+ * början. Läget säger då inget om svaret, och rätt år hamnar aldrig vid kanten.
+ */
+export function suggestRange(year: number, random: () => number = Math.random): { min: number; max: number } {
+  const choices = DEFAULT_SPAN - 2 * EDGE_MARGIN + 1
+  const before = EDGE_MARGIN + Math.min(choices - 1, Math.floor(random() * choices))
+  return { min: year - before, max: year - before + DEFAULT_SPAN }
 }
 
 /** Fyller i tidslinjen runt rätt år, om början och slut är tomma. */
@@ -103,7 +110,7 @@ export function YearQuestion({ question, onChange, spotifyUri = null }: Props) {
           onChange((q) => ({ ...q, [key]: value }))
         }}
         onBlur={() => {
-          // Rätt år ifyllt och ingen tidslinje: förifyll 15 år före och efter.
+          // Rätt år ifyllt och ingen tidslinje: förifyll 30 år med rätt år på ett slumpat ställe.
           if (key !== 'yearCorrect') return
           onChange((q) => {
             const year = parseYear(q.yearCorrect)
@@ -171,7 +178,7 @@ export function YearQuestion({ question, onChange, spotifyUri = null }: Props) {
           </p>
         )}
         <p className="year-question__tip">
-          Gästerna ser bara tidslinjen – inte var rätt år ligger. Flytta gärna början eller slutet några år, så att rätt år inte hamnar mitt på.
+          Gästerna ser bara tidslinjen – inte var rätt år ligger. Tidslinjen förifylls med rätt år på ett slumpat ställe, så läget säger inget om svaret.
         </p>
       </section>
 

@@ -67,7 +67,10 @@ beforeEach(() => {
   mocked.newConfigId.mockImplementation((_e, kind) => `ny-${kind}-${++n}`)
 })
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 describe('Förbered kvällen', () => {
   it('ber admin välja kväll när ingen är vald', () => {
@@ -359,16 +362,18 @@ describe('Musikquiz', () => {
     const loginSpotify = () =>
       localStorage.setItem('spotify.token', JSON.stringify({ accessToken: 'a', refreshToken: 'r', expiresAt: Date.now() + 60_000 }))
 
-    it('inloggad mot Spotify: rätt år hämtas från låten, och tidslinjen blir 15 år före och efter', async () => {
+    it('inloggad mot Spotify: rätt år hämtas från låten, och tidslinjen blir 30 år med rätt år på ett slumpat ställe', async () => {
       loginSpotify()
+      vi.spyOn(Math, 'random').mockReturnValue(0)
       vi.mocked(spotify.getTrackInfo).mockResolvedValue({ title: 'Last Christmas', artist: 'Wham!', year: 1984 })
       await open(withQuiz)
       fireEvent.click(screen.getByRole('button', { name: '+ Fråga till låten' }))
       fireEvent.click(screen.getByRole('button', { name: 'Årtal' }))
       await waitFor(() => expect(screen.getByLabelText('Rätt år')).toHaveValue('1984'))
       expect(spotify.getTrackInfo).toHaveBeenCalledWith(TRACK)
-      expect(screen.getByLabelText('Tidslinjen börjar')).toHaveValue('1969')
-      expect(screen.getByLabelText('Tidslinjen slutar')).toHaveValue('1999')
+      // Slumpen 0: rätt år 5 år från början.
+      expect(screen.getByLabelText('Tidslinjen börjar')).toHaveValue('1979')
+      expect(screen.getByLabelText('Tidslinjen slutar')).toHaveValue('2009')
       expect(screen.getByText(/albumets utgivningsår/)).toHaveTextContent('Spotify: 1984')
       expect(screen.getByRole('region', { name: 'Förhandsvisning' })).toHaveTextContent('31 år på tidslinjen')
       // Admin ändrar rätt år: Använd 1984 tar tillbaka Spotifys år.
@@ -385,15 +390,17 @@ describe('Musikquiz', () => {
       expect(spotify.getTrackInfo).not.toHaveBeenCalled()
     })
 
-    it('skriver admin rätt år själv förifylls tidslinjen med 15 år före och efter när fältet lämnas', async () => {
+    it('skriver admin rätt år själv förifylls tidslinjen när fältet lämnas', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.999)
       await open(withQuiz)
       fireEvent.click(screen.getByRole('button', { name: '+ Fråga till låten' }))
       fireEvent.click(screen.getByRole('button', { name: 'Årtal' }))
       fireEvent.change(screen.getByLabelText('Rätt år'), { target: { value: '1984' } })
       expect(screen.getByLabelText('Tidslinjen börjar')).toHaveValue('')
       fireEvent.blur(screen.getByLabelText('Rätt år'))
-      expect(screen.getByLabelText('Tidslinjen börjar')).toHaveValue('1969')
-      expect(screen.getByLabelText('Tidslinjen slutar')).toHaveValue('1999')
+      // Slumpen nära 1: rätt år 25 år från början.
+      expect(screen.getByLabelText('Tidslinjen börjar')).toHaveValue('1959')
+      expect(screen.getByLabelText('Tidslinjen slutar')).toHaveValue('1989')
       // En tidslinje som admin redan har fyllt i ändras inte.
       fireEvent.change(screen.getByLabelText('Tidslinjen börjar'), { target: { value: '1975' } })
       fireEvent.change(screen.getByLabelText('Rätt år'), { target: { value: '1985' } })
@@ -412,7 +419,7 @@ describe('Musikquiz', () => {
 
       const preview = screen.getByRole('region', { name: 'Förhandsvisning' })
       expect(preview).toHaveTextContent('21 år på tidslinjen')
-      expect(preview).toHaveTextContent('Gästerna ser bara tidslinjen – inte var rätt år ligger. Flytta gärna början eller slutet några år, så att rätt år inte hamnar mitt på.')
+      expect(preview).toHaveTextContent('Gästerna ser bara tidslinjen – inte var rätt år ligger. Tidslinjen förifylls med rätt år på ett slumpat ställe, så läget säger inget om svaret.')
       expect(preview.querySelector('.year-timeline--scored')).not.toBeNull()
       expect(preview.querySelector('.year-timeline__label--highlight')).toHaveTextContent('1984')
       expect(screen.getByText('Poäng: 3 för exakt år, 2 för ett år ifrån, 1 för två år ifrån.')).toBeInTheDocument()
