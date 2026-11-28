@@ -78,17 +78,6 @@
   color: var(--color-gold);
 }
 
-/* Tre svarstyper får inte plats bredvid frågan på smala skärmar. */
-@media (max-width: 720px) {
-  .question-editor__head {
-    flex-wrap: wrap;
-  }
-
-  .question-editor__text {
-    flex-basis: 100%;
-  }
-}
-
 @media (max-width: 520px) {
   .year-question__fields {
     grid-template-columns: minmax(0, 1fr);

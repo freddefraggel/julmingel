@@ -327,12 +327,18 @@
 
 .question-editor__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: 12px;
 }
 
+/* Frågan får hela raden; svarstyp och flytta/ta bort ligger under (#122). */
 .question-editor__text {
-  flex-grow: 1;
+  flex: 1 1 100%;
+}
+
+.question-editor__head .row-actions {
+  margin-left: auto;
 }
 
 .question-editor__type {
@@ -359,6 +365,8 @@
 .toggle__option {
   min-width: 64px;
   height: 34px;
+  padding: 0 14px;
+  white-space: nowrap;
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
