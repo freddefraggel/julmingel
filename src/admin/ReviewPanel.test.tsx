@@ -147,3 +147,50 @@ describe('Rättning hos admin', () => {
     expect(mockedSpotify.replaySong.mock.calls[0]![1]).toEqual({ positionMs: 30_000, fadeInMs: 1_500 })
   })
 })
+
+describe('Rättning av årtalsfrågor hos admin', () => {
+  const yearConfig: EventConfig = {
+    ...config,
+    questions: {
+      q1: config.questions!.q1!,
+      y1: { songId: 's1', order: 2, text: 'Vilket år kom låten?', answerType: 'year', options: { min: 1980, max: 1990 } },
+      q3: config.questions!.q3!,
+      y2: { songId: 's2', order: 4, text: 'Vilket år spelades den in?', answerType: 'year', options: { min: 1950, max: 2000 } },
+    },
+  }
+
+  function renderYear(live: LiveState) {
+    mocked.subscribeCorrect.mockImplementation((_e, callback) => {
+      callback({ q1: 'B', y1: 1984, q3: 'C', y2: 1957 })
+      return () => {}
+    })
+    return render(<ReviewPanel eventId="demo" config={yearConfig} live={live} guests={guests} disabled={false} save={save} />)
+  }
+
+  it('visar rätt år, fördelningen och hur många som fick poäng', () => {
+    renderYear({ stage: 'wrapup', wrapup: { step: 'review', qId: 'y1' } })
+    act(() => pushAnswers({ u1: { choice: 1984, at: 1 }, u2: { choice: 1982, at: 2 }, u3: { choice: 1989, at: 3 } }))
+    expect(screen.getByText('2 av 3 fick poäng')).toBeInTheDocument()
+    expect(screen.getByText('Rätt år:')).toHaveTextContent('Rätt år: 1984')
+    const bars = screen.getByRole('list', { name: 'Svar per år' })
+    expect(within(bars).getByLabelText('1984: 1 svar')).toHaveClass('year-answers__bar--d0')
+    expect(within(bars).getByLabelText('1982: 1 svar')).toHaveClass('year-answers__bar--d2')
+    expect(screen.getByText('Exakt rätt').closest('.year-answers__tile')).toHaveTextContent('1 gäst')
+    // (0 + 2 + 5) / 3 = 2,33…
+    expect(screen.getByText('Gästerna i snitt').closest('.year-answers__tile')).toHaveTextContent('2,3 år ifrån')
+    expect(screen.queryByRole('list', { name: 'Svarsfördelning' })).not.toBeInTheDocument()
+  })
+
+  it('går igenom årtalsfrågorna i ordning med de vanliga frågorna', async () => {
+    renderYear({ stage: 'wrapup', wrapup: { step: 'review', qId: 'q1' } })
+    fireEvent.click(screen.getByRole('button', { name: /Nästa fråga/ }))
+    await waitFor(() => expect(mocked.showReview).toHaveBeenLastCalledWith('demo', 'y1', 1984))
+    cleanup()
+    renderYear({ stage: 'wrapup', wrapup: { step: 'review', qId: 'q3' } })
+    fireEvent.click(screen.getByRole('button', { name: /Nästa fråga/ }))
+    await waitFor(() => expect(mocked.showReview).toHaveBeenLastCalledWith('demo', 'y2', 1957))
+    const nav = screen.getByRole('navigation', { name: 'Alla frågor' })
+    expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['1', '2', '3', '4'])
+    expect(within(nav).getByRole('button', { name: 'Fråga 2' })).toBeEnabled()
+  })
+})

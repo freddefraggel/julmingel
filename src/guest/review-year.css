@@ -1,0 +1,51 @@
+/* 7a. Rättning av en årtalsfråga (design: Gäst – rättning, #113). */
+.review-year {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.review-year__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 24px 20px;
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  text-align: center;
+}
+
+.review-year__eyebrow {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.review-year__year {
+  font-family: var(--font-heading);
+  font-size: 72px;
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--color-gold);
+}
+
+.review-year__mine {
+  margin: 4px 0 0;
+  font-size: 15px;
+}
+
+.review-year__points {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 44px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--color-text-subtle);
+}
+
+.review-year__points--scored {
+  color: var(--color-gold);
+}

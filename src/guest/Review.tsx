@@ -5,6 +5,7 @@ import { maxPointsFor, pointsFor } from '../scoring'
 import { Garland } from '../ui'
 import { useAsset } from './assets'
 import { questionPosition } from './Quiz'
+import { ReviewYear } from './ReviewYear'
 
 const CHOICES: readonly Choice[] = ['A', 'B', 'C', 'D']
 
@@ -77,7 +78,7 @@ export function Review({ eventId, uid, config, live }: Props) {
         {position && <span className="quiz__position">{position.label}</span>}
       </div>
 
-      {!position || !right || !qId ? (
+      {!position || right === undefined || right === null || !qId ? (
         <div className="quiz-wait">
           <h1>Rättningen börjar snart</h1>
           <p className="muted">Quizledaren går igenom frågorna en i taget. Rätt svar visas här.</p>
@@ -93,19 +94,25 @@ export function Review({ eventId, uid, config, live }: Props) {
             <strong className="review__song-title">{songTitle(config, position.question.songId, position.songNumber)}</strong>
           </div>
           <h1 className="quiz-question">{position.question.text}</h1>
-          <ul className="review-options" aria-label="Svar">
-            {CHOICES.map((choice) => (
-              <ReviewOption
-                key={choice}
-                choice={choice}
-                value={optionOf(position.question, choice)}
-                image={position.question.answerType === 'image'}
-                right={choice === right}
-                mine={answers[qId]?.choice === choice}
-              />
-            ))}
-          </ul>
-          <Verdict answer={answers[qId]} right={right} />
+          {position.question.answerType === 'year' && typeof right === 'number' ? (
+            <ReviewYear question={position.question} answer={answers[qId]} right={right} />
+          ) : (
+            <>
+              <ul className="review-options" aria-label="Svar">
+                {CHOICES.map((choice) => (
+                  <ReviewOption
+                    key={choice}
+                    choice={choice}
+                    value={optionOf(position.question, choice)}
+                    image={position.question.answerType === 'image'}
+                    right={choice === right}
+                    mine={answers[qId]?.choice === choice}
+                  />
+                ))}
+              </ul>
+              <Verdict answer={answers[qId]} right={right} />
+            </>
+          )}
         </>
       )}
 

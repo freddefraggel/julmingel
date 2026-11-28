@@ -248,3 +248,64 @@ describe('Musikquizet hos admin: Spela låt, sedan Visa fråga', () => {
     expect(await screen.findByText(/Spelar på Spotify · Last Christmas – Wham!/)).toBeInTheDocument()
   })
 })
+
+describe('Årtalsfråga hos admin medan den är öppen', () => {
+  const yearConfig: EventConfig = {
+    ...config,
+    questions: {
+      y1: { songId: 's1', order: 1, text: 'Vilket år kom låten?', answerType: 'year', options: { min: 1980, max: 1990 } },
+    },
+  }
+
+  function renderYear() {
+    mocked.subscribeCorrect.mockImplementation((_e, callback) => {
+      callback({ y1: 1984 })
+      return () => {}
+    })
+    return render(
+      <QuizPanel
+        eventId="demo"
+        config={yearConfig}
+        live={{ stage: 'evening', quiz: { state: 'open', songId: 's1', qId: 'y1', openedAt: 95_000, durationMs: 30_000 } }}
+        guests={guests}
+        disabled={false}
+        save={save}
+      />,
+    )
+  }
+
+  const tile = (name: string) => screen.getByText(name).closest('.year-answers__tile')
+
+  it('visar en stapel per år som uppdateras när svaren kommer', () => {
+    renderYear()
+    const bars = screen.getByRole('list', { name: 'Svar per år' })
+    expect(within(bars).getAllByRole('listitem')).toHaveLength(11)
+    expect(within(bars).getByLabelText('1984: 0 svar')).toBeInTheDocument()
+    act(() => pushAnswers({ u1: { choice: 1984, at: 96_000 }, u2: { choice: 1984, at: 97_000 }, u3: { choice: 1987, at: 97_000 } }))
+    expect(within(bars).getByLabelText('1984: 2 svar')).toHaveTextContent('2')
+    expect(within(bars).getByLabelText('1987: 1 svar')).toBeInTheDocument()
+    expect(screen.getByText(/Svar: 3 \/ 3/)).toBeInTheDocument()
+    expect(mocked.setAnsweredCount).toHaveBeenLastCalledWith('demo', { qId: 'y1', count: 3, total: 3 })
+  })
+
+  it('markerar rätt år och ±1/±2 i guldnyanser', () => {
+    renderYear()
+    const bars = screen.getByRole('list', { name: 'Svar per år' })
+    expect(within(bars).getByLabelText('1984: 0 svar')).toHaveClass('year-answers__bar--d0')
+    expect(within(bars).getByLabelText('1983: 0 svar')).toHaveClass('year-answers__bar--d1')
+    expect(within(bars).getByLabelText('1986: 0 svar')).toHaveClass('year-answers__bar--d2')
+    expect(within(bars).getByLabelText('1987: 0 svar')).toHaveClass('year-answers__bar')
+    expect(within(bars).getByLabelText('1987: 0 svar')).not.toHaveClass('year-answers__bar--d2')
+    // Inga A–D-svar och ingen knapp för att visa rätt svar.
+    expect(screen.queryByRole('list', { name: 'Svar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Visa rätt svar' })).not.toBeInTheDocument()
+  })
+
+  it('rutorna: exakt rätt, får poäng och snittgissning', () => {
+    renderYear()
+    act(() => pushAnswers({ u1: { choice: 1984, at: 96_000 }, u2: { choice: 1986, at: 97_000 }, u3: { choice: 1990, at: 97_000 } }))
+    expect(tile('Exakt rätt')).toHaveTextContent('Exakt rätt1 gäst')
+    expect(tile('Får poäng (±2 år)')).toHaveTextContent('2 gäster')
+    expect(tile('Snittgissning')).toHaveTextContent('1987')
+  })
+})

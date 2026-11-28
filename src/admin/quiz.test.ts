@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { EventConfig, Guest } from '../types'
-import { answerStats, nextSong, positionLabel, quizControl, quizPlan, secondsLeft } from './quiz'
+import { answerStats, formatYearsOff, nextSong, positionLabel, quizControl, quizPlan, secondsLeft, yearAnswerStats } from './quiz'
 
 const TRACK = 'spotify:track:2FRnf9qhLbvw8fu4IBXx78'
 const options = { A: 'a', B: 'b', C: 'c', D: 'd' }
@@ -108,5 +108,64 @@ describe('quizControl: huvudknappen följer läget', () => {
   it('nextSong ger första frågan på nästa låt', () => {
     expect(nextSong(plan, plan[0]!)?.qId).toBe('q3')
     expect(nextSong(plan, plan[2]!)).toBeNull()
+  })
+})
+
+describe('yearAnswerStats', () => {
+  const guest = (name: string): Guest => ({ name, class: 'vanlig', joinCode: 'k', joinedAt: 1 })
+  const guests: Record<string, Guest> = { u1: guest('Anna'), u2: guest('Bo'), u3: guest('Cia'), u4: guest('Dan'), u5: guest('Eva') }
+  const range = { min: 1980, max: 1990 }
+  const answers = {
+    u1: { choice: 1984, at: 1 },
+    u2: { choice: 1984, at: 2 },
+    u3: { choice: 1983, at: 3 },
+    u4: { choice: 1990, at: 4 },
+    // Finns inte bland gästerna: räknas inte.
+    borta: { choice: 1984, at: 5 },
+  }
+
+  it('räknar svaren per år, ett värde per år på tidslinjen', () => {
+    const stats = yearAnswerStats(answers, guests, range, 1984)
+    expect(stats.bars).toHaveLength(11)
+    expect(stats.bars.filter((b) => b.count > 0).map((b) => [b.year, b.count])).toEqual([
+      [1983, 1],
+      [1984, 2],
+      [1990, 1],
+    ])
+    expect(stats.bars.slice(2, 7).map((b) => b.distance)).toEqual([2, 1, 0, 1, 2])
+    expect(stats.top).toBe(2)
+    expect(stats.answered).toBe(4)
+  })
+
+  it('exakt rätt, får poäng (±2 år) och snitt', () => {
+    const stats = yearAnswerStats(answers, guests, range, 1984)
+    expect(stats.exact).toBe(2)
+    expect(stats.scoring).toBe(3)
+    // (1984 + 1984 + 1983 + 1990) / 4 = 1985,25
+    expect(stats.averageYear).toBe(1985)
+    // (0 + 0 + 1 + 6) / 4
+    expect(stats.averageOff).toBe(1.75)
+  })
+
+  it('år utanför tidslinjen hamnar i kanten, A–D-svar räknas inte', () => {
+    const stats = yearAnswerStats({ u1: { choice: 1970, at: 1 }, u2: { choice: 'A', at: 1 } }, guests, range, 1984)
+    expect(stats.bars[0]).toEqual({ year: 1980, count: 1, distance: 4 })
+    expect(stats.answered).toBe(1)
+  })
+
+  it('klarar att inget har kommit än och att facit saknas', () => {
+    const stats = yearAnswerStats(undefined, null, range, undefined)
+    expect(stats).toMatchObject({ top: 0, answered: 0, exact: 0, scoring: 0, averageYear: null, averageOff: null })
+    expect(stats.bars.every((b) => b.count === 0 && b.distance === null)).toBe(true)
+  })
+
+  it('answerStats räknar årtalssvar som svarade', () => {
+    expect(answerStats(answers, guests)).toMatchObject({ answered: 4, waiting: ['Eva'] })
+  })
+
+  it('formatYearsOff skriver en decimal med komma', () => {
+    expect(formatYearsOff(4.2)).toBe('4,2 år ifrån')
+    expect(formatYearsOff(1.75)).toBe('1,8 år ifrån')
+    expect(formatYearsOff(2)).toBe('2 år ifrån')
   })
 })
