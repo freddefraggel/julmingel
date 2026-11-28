@@ -18,6 +18,7 @@ import {
   type DraftSong,
 } from './preparation'
 import { RowActions } from './RowActions'
+import { YearQuestion } from './YearQuestion'
 
 type Props = {
   eventId: string
@@ -334,7 +335,6 @@ type QuestionEditorProps = {
 }
 
 function QuestionEditor({ eventId, number, index, count, question, assets, onChange, onMove, onRemove, onImage }: QuestionEditorProps) {
-  const image = question.answerType === 'image'
   return (
     <div className="question-editor">
       <div className="question-editor__head">
@@ -352,7 +352,7 @@ function QuestionEditor({ eventId, number, index, count, question, assets, onCha
         <div className="question-editor__type">
           <span className="question-editor__label">Svarstyp</span>
           <div role="group" aria-label="Svarstyp" className="toggle">
-            {(['text', 'image'] as const).map((type) => (
+            {ANSWER_TYPES.map(({ type, label }) => (
               <button
                 key={type}
                 type="button"
@@ -360,7 +360,7 @@ function QuestionEditor({ eventId, number, index, count, question, assets, onCha
                 aria-pressed={question.answerType === type}
                 onClick={() => onChange((q) => ({ ...q, answerType: type }))}
               >
-                {type === 'text' ? 'Text' : 'Bild'}
+                {label}
               </button>
             ))}
           </div>
@@ -368,6 +368,28 @@ function QuestionEditor({ eventId, number, index, count, question, assets, onCha
         <RowActions label={`fråga ${number}`} index={index} count={count} onMove={onMove} onRemove={onRemove} />
       </div>
 
+      {question.answerType === 'year' ? (
+        <YearQuestion question={question} onChange={onChange} />
+      ) : (
+        <ChoiceAnswers eventId={eventId} question={question} assets={assets} onChange={onChange} onImage={onImage} />
+      )}
+    </div>
+  )
+}
+
+const ANSWER_TYPES: readonly { type: DraftQuestion['answerType']; label: string }[] = [
+  { type: 'text', label: 'Text (A–D)' },
+  { type: 'image', label: 'Bild (A–D)' },
+  { type: 'year', label: 'Årtal' },
+]
+
+type ChoiceAnswersProps = Pick<QuestionEditorProps, 'eventId' | 'question' | 'assets' | 'onChange' | 'onImage'>
+
+/** Svaren A–D som text eller bild, med det rätta markerat. */
+function ChoiceAnswers({ eventId, question, assets, onChange, onImage }: ChoiceAnswersProps) {
+  const image = question.answerType === 'image'
+  return (
+    <>
       <fieldset className="answers">
         <legend className="question-editor__label">Svar · markera det rätta</legend>
         {CHOICES.map((choice) => {
@@ -411,7 +433,7 @@ function QuestionEditor({ eventId, number, index, count, question, assets, onCha
       <span className="prepare__hint">
         {image ? 'Länk eller uppladdning per svar. ' : ''}Rätt svar sparas bara där gästerna inte kan läsa det.
       </span>
-    </div>
+    </>
   )
 }
 
