@@ -267,7 +267,7 @@ describe('Musikquiz', () => {
 
   it('visar översikten och den valda låtens fält', async () => {
     await open(withQuiz)
-    expect(screen.getByRole('heading', { name: 'Musikquiz · 1 låt · 1 fråga' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Musikquiz · 1 låt · 1 fråga · max 2 p' })).toBeInTheDocument()
     expect(screen.getByLabelText('Spotify-länk')).toHaveValue(TRACK)
     expect(screen.getByLabelText('Starta vid')).toHaveValue('0:30')
     expect(screen.getByLabelText('Svar A är rätt')).toBeChecked()
@@ -286,7 +286,7 @@ describe('Musikquiz', () => {
       fireEvent.change(screen.getByLabelText(`Svar ${choice}`), { target: { value: text } })
     }
     fireEvent.click(screen.getByLabelText('Svar B är rätt'))
-    expect(screen.getByRole('heading', { name: 'Musikquiz · 1 låt · 1 fråga' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Musikquiz · 1 låt · 1 fråga · max 2 p' })).toBeInTheDocument()
     save()
     await screen.findByText('Sparat')
     const changes = savedChanges()
@@ -324,23 +324,131 @@ describe('Musikquiz', () => {
     expect(screen.getByLabelText('Fråga')).toHaveValue('')
     fireEvent.click(screen.getByRole('tab', { name: /Fråga 1/ }))
     expect(screen.getByLabelText('Fråga')).toHaveValue('Årtal?')
-    expect(screen.getByRole('heading', { name: 'Musikquiz · 1 låt · 2 frågor' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Musikquiz · 1 låt · 2 frågor · max 4 p' })).toBeInTheDocument()
   })
 
   it('byter svarstyp till Bild och visar bildfält per svar', async () => {
     await open(withQuiz)
-    fireEvent.click(screen.getByRole('button', { name: 'Bild' }))
-    expect(screen.getByRole('button', { name: 'Bild' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Bild (A–D)' }))
+    expect(screen.getByRole('button', { name: 'Bild (A–D)' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByLabelText('Bildlänk för svar A')).toBeInTheDocument()
     expect(screen.queryByLabelText('Svar A')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Text' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Text (A–D)' }))
     expect(screen.getByLabelText('Svar A')).toHaveValue('1984')
+  })
+
+  describe('Årtal', () => {
+    const withYear: Preparation = {
+      ...withQuiz,
+      config: {
+        ...withQuiz.config!,
+        questions: {
+          ...withQuiz.config!.questions,
+          q2: { songId: 's1', order: 2, text: 'Vilket år kom låten?', answerType: 'year', options: { min: 1975, max: 1995 } },
+        },
+      },
+      correct: { q1: 'A', q2: 1984 },
+    }
+
+    const fillYears = (min: string, max: string, correct: string) => {
+      fireEvent.change(screen.getByLabelText('Tidslinjen börjar'), { target: { value: min } })
+      fireEvent.change(screen.getByLabelText('Tidslinjen slutar'), { target: { value: max } })
+      fireEvent.change(screen.getByLabelText('Rätt år'), { target: { value: correct } })
+    }
+
+    it('skapar en årtalsfråga med förhandsvisning och sparar rätt år bara i secret/correct', async () => {
+      await open(withQuiz)
+      fireEvent.click(screen.getByRole('button', { name: '+ Fråga till låten' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Årtal' }))
+      expect(screen.getByRole('button', { name: 'Årtal' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.queryByLabelText('Svar A')).not.toBeInTheDocument()
+      fireEvent.change(screen.getByLabelText('Fråga'), { target: { value: 'Vilket år kom låten?' } })
+      fillYears('1975', '1995', '1984')
+
+      const preview = screen.getByRole('region', { name: 'Förhandsvisning' })
+      expect(preview).toHaveTextContent('21 år på tidslinjen')
+      expect(preview).toHaveTextContent('Gästerna ser bara tidslinjen – inte var rätt år ligger. Lägg gärna rätt år en bit från mitten.')
+      expect(preview.querySelector('.year-timeline--scored')).not.toBeNull()
+      expect(preview.querySelector('.year-timeline__label--highlight')).toHaveTextContent('1984')
+      expect(screen.getByText('Poäng: 3 för exakt år, 2 för ett år ifrån, 1 för två år ifrån.')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Musikquiz · 1 låt · 2 frågor · max 5 p' })).toBeInTheDocument()
+
+      save()
+      await screen.findByText('Sparat')
+      const changes = savedChanges()
+      expect((changes['config/questions'] as Record<string, unknown>)['ny-questions-1']).toEqual({
+        songId: 's1',
+        order: 2,
+        text: 'Vilket år kom låten?',
+        answerType: 'year',
+        options: { min: 1975, max: 1995 },
+      })
+      expect(changes['secret/correct']).toEqual({ q1: 'A', 'ny-questions-1': 1984 })
+      expect(JSON.stringify((changes['config/questions'] as Record<string, unknown>)['ny-questions-1'])).not.toMatch(/1984/)
+    })
+
+    it('visar en sparad årtalsfråga och sparar ändringar', async () => {
+      await open(withYear)
+      fireEvent.click(screen.getByRole('tab', { name: /Fråga 2/ }))
+      expect(screen.getByRole('button', { name: 'Årtal' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByLabelText('Tidslinjen börjar')).toHaveValue('1975')
+      expect(screen.getByLabelText('Tidslinjen slutar')).toHaveValue('1995')
+      expect(screen.getByLabelText('Rätt år')).toHaveValue('1984')
+      expect(screen.getByRole('heading', { name: 'Musikquiz · 1 låt · 2 frågor · max 5 p' })).toBeInTheDocument()
+      fillYears('1980', '2000', '1990')
+      expect(screen.getByRole('region', { name: 'Förhandsvisning' })).toHaveTextContent('21 år på tidslinjen')
+      save()
+      await screen.findByText('Sparat')
+      const changes = savedChanges()
+      expect((changes['config/questions'] as Record<string, { options: unknown }>).q2!.options).toEqual({ min: 1980, max: 2000 })
+      expect(changes['secret/correct']).toEqual({ q1: 'A', q2: 1990 })
+    })
+
+    it('tar bort en årtalsfråga, och facit försvinner med den', async () => {
+      await open(withYear)
+      fireEvent.click(screen.getByRole('tab', { name: /Fråga 2/ }))
+      fireEvent.click(screen.getByRole('button', { name: 'Ta bort fråga 2' }))
+      expect(screen.getByRole('heading', { name: 'Musikquiz · 1 låt · 1 fråga · max 2 p' })).toBeInTheDocument()
+      save()
+      await screen.findByText('Sparat')
+      expect(Object.keys(savedChanges()['config/questions'] as object)).toEqual(['q1'])
+      expect(savedChanges()['secret/correct']).toEqual({ q1: 'A' })
+    })
+
+    it('sparar inte ogiltiga år', async () => {
+      await open(withQuiz)
+      fireEvent.click(screen.getByRole('button', { name: 'Årtal' }))
+      fillYears('1995', '1975', '1984')
+      expect(screen.getByLabelText('Tidslinjen börjar')).toHaveAttribute('aria-invalid', 'true')
+      expect(screen.getByRole('region', { name: 'Förhandsvisning' })).toHaveTextContent('Tidslinjen måste börja före den slutar.')
+      save()
+      expect(await screen.findByRole('alert')).toHaveTextContent('Fråga 1: tidslinjen måste börja före den slutar.')
+      fillYears('1975', '1995', '19,5')
+      expect(screen.getByLabelText('Rätt år')).toHaveAttribute('aria-invalid', 'true')
+      save()
+      expect(await screen.findByRole('alert')).toHaveTextContent('Fråga 1: rätt år ska vara ett helt år, t.ex. 1984.')
+      fillYears('1975', '1995', '2001')
+      save()
+      expect(await screen.findByRole('alert')).toHaveTextContent('Fråga 1: rätt år måste ligga på tidslinjen, mellan 1975 och 1995.')
+      expect(mocked.savePreparation).not.toHaveBeenCalled()
+    })
+
+    it('behåller svaren A–D när admin byter till Årtal och tillbaka', async () => {
+      await open(withQuiz)
+      fireEvent.click(screen.getByRole('button', { name: 'Årtal' }))
+      fillYears('1975', '1995', '1984')
+      fireEvent.click(screen.getByRole('button', { name: 'Text (A–D)' }))
+      expect(screen.getByLabelText('Svar A')).toHaveValue('1984')
+      expect(screen.getByLabelText('Svar A är rätt')).toBeChecked()
+      fireEvent.click(screen.getByRole('button', { name: 'Årtal' }))
+      expect(screen.getByLabelText('Rätt år')).toHaveValue('1984')
+    })
   })
 
   it('tar bort en låt med dess frågor', async () => {
     await open(withQuiz)
     fireEvent.click(screen.getByRole('button', { name: 'Ta bort låt 1' }))
-    expect(screen.getByRole('heading', { name: 'Musikquiz · 0 låtar · 0 frågor' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Musikquiz · 0 låtar · 0 frågor · max 0 p' })).toBeInTheDocument()
     save()
     await screen.findByText('Sparat')
     expect(savedChanges()).toMatchObject({ 'config/songs': {}, 'config/questions': {}, 'secret/correct': {} })

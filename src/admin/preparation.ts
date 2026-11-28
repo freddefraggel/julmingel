@@ -1,7 +1,8 @@
 // Förbered kvällen: utkastet som admin redigerar, och hur det blir till
 // config/ och secret/. Rena funktioner utan Firebase, så att de kan testas.
+import { CHOICE_POINTS, YEAR_POINTS } from '../scoring'
 import { parseTrackLink } from '../spotify'
-import { isChoiceQuestion, type AnswerValue, type Choice, type ChoiceQuestion, type Criterion, type EventConfig, type GloggNumber, type GuestClass, type Question, type Song } from '../types'
+import { isChoiceQuestion, type AnswerValue, type Choice, type Criterion, type EventConfig, type GloggNumber, type GuestClass, type Question, type Song } from '../types'
 
 export const CLASSES: readonly GuestClass[] = ['vanlig', 'alkfri']
 export const CHOICES: readonly Choice[] = ['A', 'B', 'C', 'D']
@@ -14,13 +15,18 @@ export type Options = Record<Choice, string>
 export type DraftQuestion = {
   qId: string
   text: string
-  answerType: ChoiceQuestion['answerType']
+  answerType: Question['answerType']
   /** Svaren som text. Sparas när svarstypen är Text. */
   texts: Options
   /** Svaren som imageId. Sparas när svarstypen är Bild. Båda behålls, så att admin kan byta fram och tillbaka. */
   images: Options
-  /** Rätt svar. Sparas bara i secret/correct. */
+  /** Rätt svar på A–D. Sparas bara i secret/correct. */
   correct: Choice | null
+  /** Årtal: tidslinjens första och sista år, som text i fälten. Sparas i config när svarstypen är Årtal. */
+  yearMin: string
+  yearMax: string
+  /** Årtal: rätt år, som text i fältet. Sparas som heltal, bara i secret/correct. */
+  yearCorrect: string
 }
 
 export type DraftSong = {
@@ -62,7 +68,7 @@ export type SavePayload = {
   'config/songs': Record<string, Song>
   'config/questions': Record<string, Question>
   'secret/numbers': Record<GuestClass, Record<GloggNumber, string>>
-  'secret/correct': Record<string, Choice>
+  'secret/correct': Record<string, AnswerValue>
   'secret/joinCode': string
 }
 
@@ -94,7 +100,17 @@ export function newSong(songId: string): DraftSong {
 }
 
 export function newQuestion(qId: string): DraftQuestion {
-  return { qId, text: '', answerType: 'text', texts: emptyOptions(), images: emptyOptions(), correct: null }
+  return {
+    qId,
+    text: '',
+    answerType: 'text',
+    texts: emptyOptions(),
+    images: emptyOptions(),
+    correct: null,
+    yearMin: '',
+    yearMax: '',
+    yearCorrect: '',
+  }
 }
 
 /** ”0:30” → 30000, ”1:05” → 65000, ”45” → 45000. Ogiltigt → null. */
@@ -111,6 +127,11 @@ function toChoice(value: AnswerValue | undefined): Choice | null {
   return typeof value === 'string' ? value : null
 }
 
+/** Facit som år i textfältet, eller tomt om det saknas eller är en bokstav. */
+function toYearText(value: AnswerValue | undefined): string {
+  return typeof value === 'number' ? String(value) : ''
+}
+
 /** 30000 → ”0:30”. */
 export function formatStart(ms: number): string {
   const seconds = Math.max(0, Math.round(ms / 1000))
@@ -125,12 +146,37 @@ export function parseSeconds(text: string): number | null {
   return n >= 5 && n <= 600 ? n : null
 }
 
-/** Antal låtar och frågor, till rubriken ”Musikquiz · 5 låtar · 12 frågor”. */
+/** Ett år som heltal, t.ex. ”1984”. Annat än heltal → null. */
+export function parseYear(text: string): number | null {
+  const t = text.trim()
+  if (!/^-?\d+$/.test(t)) return null
+  const n = Number(t)
+  return Number.isSafeInteger(n) ? n : null
+}
+
+/** Tidslinjen och rätt år för en årtalsfråga, eller null om något av dem är ogiltigt. */
+export function yearRange(q: DraftQuestion): { min: number; max: number; correct: number } | null {
+  const min = parseYear(q.yearMin)
+  const max = parseYear(q.yearMax)
+  const correct = parseYear(q.yearCorrect)
+  if (min === null || max === null || correct === null || min >= max || correct < min || correct > max) return null
+  return { min, max, correct }
+}
+
+/** Kvällens maxpoäng: 2 per fråga med A–D och 3 per årtalsfråga (src/scoring.ts). */
+export function maxPoints(songs: readonly DraftSong[]): number {
+  return songs.reduce(
+    (n, s) => n + s.questions.reduce((m, q) => m + (q.answerType === 'year' ? YEAR_POINTS : CHOICE_POINTS), 0),
+    0,
+  )
+}
+
+/** Antal låtar, frågor och maxpoäng, till rubriken ”Musikquiz · 5 låtar · 12 frågor · max 30 p”. */
 export function quizSummary(songs: readonly DraftSong[]): string {
   const questions = songs.reduce((n, s) => n + s.questions.length, 0)
   const s = songs.length === 1 ? '1 låt' : `${songs.length} låtar`
   const q = questions === 1 ? '1 fråga' : `${questions} frågor`
-  return `Musikquiz · ${s} · ${q}`
+  return `Musikquiz · ${s} · ${q} · max ${maxPoints(songs)} p`
 }
 
 /** Frågans nummer i hela quizet (1, 2, …), i låtarnas ordning. */
@@ -189,18 +235,28 @@ function toDraftSongs(saved: Saved): DraftSong[] {
       seconds: String(s.secondsPerQuestion ?? DEFAULT_SECONDS),
       questions: questions
         .filter(([, q]) => q.songId === songId)
-        .map(([qId, q]) => {
-          // Årtalsfrågor får sin egen redigering i #111; här finns bara A–D.
-          const options = { ...emptyOptions(), ...(isChoiceQuestion(q) ? q.options : {}) }
+        .map(([qId, q]): DraftQuestion => {
+          const correct = saved.correct?.[qId]
+          if (!isChoiceQuestion(q)) {
+            return {
+              ...newQuestion(qId),
+              text: q.text ?? '',
+              answerType: 'year',
+              yearMin: q.options?.min === undefined ? '' : String(q.options.min),
+              yearMax: q.options?.max === undefined ? '' : String(q.options.max),
+              yearCorrect: toYearText(correct),
+            }
+          }
+          const options = { ...emptyOptions(), ...q.options }
           const image = q.answerType === 'image'
           return {
-            qId,
+            ...newQuestion(qId),
             text: q.text ?? '',
             answerType: image ? 'image' : 'text',
             texts: image ? emptyOptions() : options,
             images: image ? options : emptyOptions(),
-            correct: toChoice(saved.correct?.[qId]),
-          } satisfies DraftQuestion
+            correct: toChoice(correct),
+          }
         }),
     }))
 }
@@ -234,6 +290,19 @@ export function toPayload(draft: Draft): SavePayload {
       secondsPerQuestion: parseSeconds(s.seconds) ?? DEFAULT_SECONDS,
     }
     for (const q of s.questions) {
+      if (q.answerType === 'year') {
+        // Bara tidslinjen i config. Rätt år, som heltal, bara i secret/correct.
+        payload['config/questions'][q.qId] = {
+          songId: s.songId,
+          order: ++order,
+          text: q.text.trim(),
+          answerType: 'year',
+          options: { min: parseYear(q.yearMin) ?? 0, max: parseYear(q.yearMax) ?? 0 },
+        }
+        const range = yearRange(q)
+        if (range) payload['secret/correct'][q.qId] = range.correct
+        continue
+      }
       const source = q.answerType === 'image' ? q.images : q.texts
       payload['config/questions'][q.qId] = {
         songId: s.songId,
@@ -283,12 +352,31 @@ export function problems(draft: Draft): string[] {
     s.questions.forEach((q, j) => {
       const question = `Fråga ${questionNumber(draft.songs, i, j)}`
       if (!q.text.trim()) list.push(`${question} saknar text.`)
+      if (q.answerType === 'year') {
+        list.push(...yearProblems(question, q))
+        return
+      }
       const source = q.answerType === 'image' ? q.images : q.texts
       if (CHOICES.some((c) => !source[c].trim()))
         list.push(`${question} behöver ${q.answerType === 'image' ? 'en bild' : 'en text'} på alla svar A–D.`)
       if (!q.correct) list.push(`${question}: tryck på det rätta svaret.`)
     })
   })
+  return list
+}
+
+/** Felen i en årtalsfrågas tidslinje och rätt år. */
+function yearProblems(question: string, q: DraftQuestion): string[] {
+  const min = parseYear(q.yearMin)
+  const max = parseYear(q.yearMax)
+  const correct = parseYear(q.yearCorrect)
+  const list: string[] = []
+  if (min === null) list.push(`${question}: när tidslinjen börjar ska vara ett helt år, t.ex. 1975.`)
+  if (max === null) list.push(`${question}: när tidslinjen slutar ska vara ett helt år, t.ex. 1995.`)
+  if (correct === null) list.push(`${question}: rätt år ska vara ett helt år, t.ex. 1984.`)
+  if (min !== null && max !== null && min >= max) list.push(`${question}: tidslinjen måste börja före den slutar.`)
+  else if (min !== null && max !== null && correct !== null && (correct < min || correct > max))
+    list.push(`${question}: rätt år måste ligga på tidslinjen, mellan ${min} och ${max}.`)
   return list
 }
 

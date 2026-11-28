@@ -1,0 +1,99 @@
+/* Admin – svar på årtalsfrågor (design: Admin – svar i realtid, #113). */
+.year-answers {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.year-answers__chart {
+  padding: 20px 20px 12px;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.year-answers__bars {
+  position: relative;
+  height: 184px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.year-answers__bar {
+  position: absolute;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  height: 100%;
+  transform: translateX(-50%);
+}
+
+.year-answers__fill {
+  width: 100%;
+  border-radius: 4px 4px 0 0;
+  background: var(--color-surface-2);
+}
+
+.year-answers__count {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--color-text-muted);
+}
+
+.year-answers__bar--d0 .year-answers__fill {
+  background: var(--color-gold);
+}
+
+.year-answers__bar--d0 .year-answers__count {
+  color: var(--color-gold);
+}
+
+.year-answers__bar--d1 .year-answers__fill {
+  background: color-mix(in srgb, var(--color-gold) 72%, var(--color-surface));
+}
+
+.year-answers__bar--d2 .year-answers__fill {
+  background: color-mix(in srgb, var(--color-gold) 45%, var(--color-surface));
+}
+
+.year-answers__tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.year-answers__tile {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.year-answers__tile dt {
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.year-answers__tile dd {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.year-answers__tile .year-answers__value--gold {
+  color: var(--color-gold);
+}
+
+.year-answers__right {
+  font-family: var(--font-heading);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.year-answers__right strong {
+  color: var(--color-gold);
+}

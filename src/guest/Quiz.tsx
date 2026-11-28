@@ -2,9 +2,10 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { sendAnswer, subscribeOwnAnswer, subscribeServerTimeOffset } from '../data'
 import { starsFor } from '../scoring'
 import { quizTiming } from '../live'
-import { optionOf, type Answer, type Choice, type EventConfig, type LiveState, type QuestionTiming } from '../types'
+import { optionOf, type Answer, type AnswerValue, type Choice, type EventConfig, type LiveState, type QuestionTiming } from '../types'
 import { CupTimer, Garland, Stars } from '../ui'
 import { useAsset } from './assets'
+import { YearAnswer } from './YearAnswer'
 
 const CHOICES: readonly Choice[] = ['A', 'B', 'C', 'D']
 
@@ -47,7 +48,7 @@ export function Quiz({ eventId, uid, config, live, onLeave }: Props) {
   const [offset, setOffset] = useState(0)
   const [now, setNow] = useState(() => Date.now())
   const [answer, setAnswer] = useState<Answer | null>(null)
-  const [pending, setPending] = useState<Choice | null>(null)
+  const [pending, setPending] = useState<AnswerValue | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => subscribeServerTimeOffset(setOffset), [])
@@ -112,7 +113,7 @@ export function Quiz({ eventId, uid, config, live, onLeave }: Props) {
   const open = quiz.state === 'open' && msLeft > 0
   const chosen = pending ?? answer?.choice ?? null
 
-  async function choose(choice: Choice) {
+  async function choose(choice: AnswerValue) {
     if (!currentQId || !open) return
     setPending(choice)
     setError(null)
@@ -171,27 +172,39 @@ export function Quiz({ eventId, uid, config, live, onLeave }: Props) {
         <Stars count={potential} label={`${potential} av 3 snabbhetsstjärnor kvar`} />
       </div>
       <h1 className="quiz-question">{question.text}</h1>
-      <div className={`quiz-options${question.answerType === 'image' ? ' quiz-options--image' : ''}`}>
-        {CHOICES.map((choice) => (
-          <Option
-            key={choice}
-            choice={choice}
-            value={optionOf(question, choice)}
-            image={question.answerType === 'image'}
-            pressed={chosen === choice}
-            onPick={() => void choose(choice)}
-          />
-        ))}
-      </div>
-      <div className="quiz__spacer" />
-      {error ? (
-        <p role="alert" className="form-error">
-          {error}
-        </p>
+      {question.answerType === 'year' ? (
+        <YearAnswer
+          key={currentQId}
+          question={question}
+          saved={typeof answer?.choice === 'number' ? answer.choice : null}
+          onSave={(year) => choose(year)}
+          error={error}
+        />
       ) : (
-        <p className="quiz-foot" role="status">
-          {answer ? `Svar skickat: ${answer.choice}. Du kan byta tills tiden är ute.` : 'Tryck på ett svar. Du kan byta tills tiden är ute.'}
-        </p>
+        <>
+          <div className={`quiz-options${question.answerType === 'image' ? ' quiz-options--image' : ''}`}>
+            {CHOICES.map((choice) => (
+              <Option
+                key={choice}
+                choice={choice}
+                value={optionOf(question, choice)}
+                image={question.answerType === 'image'}
+                pressed={chosen === choice}
+                onPick={() => void choose(choice)}
+              />
+            ))}
+          </div>
+          <div className="quiz__spacer" />
+          {error ? (
+            <p role="alert" className="form-error">
+              {error}
+            </p>
+          ) : (
+            <p className="quiz-foot" role="status">
+              {answer ? `Svar skickat: ${answer.choice}. Du kan byta tills tiden är ute.` : 'Tryck på ett svar. Du kan byta tills tiden är ute.'}
+            </p>
+          )}
+        </>
       )}
     </QuizPage>
   )
@@ -289,7 +302,11 @@ function TimeUp({ label, config, live, qId, timing, answer, sameSongNext, onLeav
             </div>
             <div className="quiz-done__stars">
               <Stars count={stars} label={`${stars} av 3 snabbhetsstjärnor`} />
-              <span className="muted">{stars > 0 ? `Snabbt! +${stars} ${stars === 1 ? 'stjärna' : 'stjärnor'} om svaret är rätt` : 'Inga snabbhetsstjärnor den här gången'}</span>
+              <span className="muted">
+                {stars > 0
+                  ? `Snabbt! +${stars} ${stars === 1 ? 'stjärna' : 'stjärnor'} ${question?.answerType === 'year' ? 'om svaret ger poäng' : 'om svaret är rätt'}`
+                  : 'Inga snabbhetsstjärnor den här gången'}
+              </span>
             </div>
           </>
         ) : (

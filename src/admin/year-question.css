@@ -1,0 +1,97 @@
+/* Årtalsfrågan på Förbered kvällen (#111). Tidslinjen själv ligger i src/ui/ui.css. */
+
+.year-question {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.year-question__fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.year-question__field .input {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.year-question__field--correct > span {
+  color: var(--color-gold);
+}
+
+.year-question__field--correct .input:not([aria-invalid]) {
+  border-color: var(--color-gold);
+  color: var(--color-gold);
+  font-weight: 800;
+}
+
+.year-question__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 20px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.year-question__preview-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.year-question__preview-title {
+  font-weight: 700;
+}
+
+.year-question__empty,
+.year-question__tip {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.year-question__empty {
+  padding: 12px 0;
+  color: var(--color-text-subtle);
+}
+
+.year-question__tip {
+  margin-top: 4px;
+}
+
+.year-question__points {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+
+.year-question__points svg {
+  flex-shrink: 0;
+  color: var(--color-gold);
+}
+
+/* Tre svarstyper får inte plats bredvid frågan på smala skärmar. */
+@media (max-width: 720px) {
+  .question-editor__head {
+    flex-wrap: wrap;
+  }
+
+  .question-editor__text {
+    flex-basis: 100%;
+  }
+}
+
+@media (max-width: 520px) {
+  .year-question__fields {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+}

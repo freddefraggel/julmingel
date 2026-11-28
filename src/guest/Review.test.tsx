@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as data from '../data'
 import type { Answer, EventConfig, EventReveal } from '../types'
 import { pointsSoFar, Review, songTitle, verdictText } from './Review'
+import { yearsOffText } from './ReviewYear'
 
 vi.mock('../data', () => ({
   subscribeReveal: vi.fn(),
@@ -110,5 +111,68 @@ describe('Rättning på mobilen', () => {
   it('pointsSoFar', () => {
     expect(pointsSoFar({ q1: 'B', q2: 'A' }, { q1: { choice: 'B', at: 1 }, q2: null })).toBe(2)
     expect(pointsSoFar(undefined, {})).toBe(0)
+  })
+})
+
+describe('Rättning av en årtalsfråga på mobilen', () => {
+  const yearConfig: EventConfig = {
+    ...config,
+    questions: {
+      y1: { songId: 's1', order: 1, text: 'Vilket år kom låten?', answerType: 'year', options: { min: 1975, max: 1995 } },
+      q2: { songId: 's1', order: 2, text: 'Vem sjunger?', answerType: 'text', options: { A: 'Wham!', B: 'ABBA', C: 'Toto', D: 'Queen' } },
+    },
+  }
+  const live = { stage: 'wrapup', wrapup: { step: 'review', qId: 'y1' } } as const
+
+  function answerWith(answer: Answer | null) {
+    mocked.subscribeReveal.mockImplementation((_e, callback) => {
+      callback({ correct: { y1: 1984, q2: 'A' } })
+      return () => {}
+    })
+    mocked.subscribeOwnAnswer.mockImplementation((_e, qId, _u, callback) => {
+      callback(qId === 'y1' ? answer : { choice: 'A', at: 2 })
+      return () => {}
+    })
+  }
+
+  it('visar rätt år stort, gästens svar och poängen', () => {
+    answerWith({ choice: 1983, at: 1 })
+    const { container } = render(<Review eventId="demo" uid="u1" config={yearConfig} live={live} />)
+    expect(screen.getByText('Rätt svar')).toBeInTheDocument()
+    expect(screen.getByText('1984')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Du svarade 1983 – ett år ifrån')
+    expect(screen.getByText('+2 p')).toBeInTheDocument()
+    // Poäng hittills: 2 p på årtalet och 2 p på A–D-frågan.
+    expect(screen.getByText('4 p')).toBeInTheDocument()
+    // Inga A–D-alternativ, men tidslinjen med poängfälten och markörerna Du och Rätt.
+    expect(screen.queryByRole('list', { name: 'Svar' })).not.toBeInTheDocument()
+    expect(container.querySelector('.year-timeline--scored')).not.toBeNull()
+    expect(container.querySelector('.year-timeline__marker--mine')).toHaveTextContent('Du')
+    expect(container.querySelector('.year-timeline__marker--correct')).toHaveTextContent('Rätt')
+    expect(container.querySelector('.year-timeline__points')).toHaveTextContent('1 p2 p3 p2 p1 p')
+  })
+
+  it('exakt rätt ger +3 p, och för långt ifrån ger 0 p', () => {
+    answerWith({ choice: 1984, at: 1 })
+    render(<Review eventId="demo" uid="u1" config={yearConfig} live={live} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Du svarade 1984 – exakt rätt')
+    expect(screen.getByText('+3 p')).toBeInTheDocument()
+    cleanup()
+    answerWith({ choice: 1990, at: 1 })
+    render(<Review eventId="demo" uid="u1" config={yearConfig} live={live} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Du svarade 1990 – 6 år ifrån')
+    expect(screen.getByText('0 p')).toBeInTheDocument()
+  })
+
+  it('säger till när gästen inte svarade, utan Du-markör', () => {
+    answerWith(null)
+    const { container } = render(<Review eventId="demo" uid="u1" config={yearConfig} live={live} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Du svarade inte på den här.')
+    expect(screen.getByText('0 p')).toBeInTheDocument()
+    expect(container.querySelector('.year-timeline__marker--mine')).toBeNull()
+  })
+
+  it('yearsOffText', () => {
+    expect([0, 1, 2, 7].map(yearsOffText)).toEqual(['exakt rätt', 'ett år ifrån', 'två år ifrån', '7 år ifrån'])
   })
 })

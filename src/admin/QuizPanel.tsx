@@ -12,7 +12,7 @@ import {
 } from '../data'
 import { quizTiming } from '../live'
 import { getDeviceId, getPlaybackMode, isLoggedIn, pause, replaySong, songLabel, startSong, type StartResult } from '../spotify'
-import { optionOf, type Answer, type AnswerValue, type EventConfig, type Guest, type LiveState } from '../types'
+import { isChoiceQuestion, optionOf, type Answer, type AnswerValue, type EventConfig, type Guest, type LiveState } from '../types'
 import { Button } from '../ui'
 import {
   answerStats,
@@ -23,7 +23,9 @@ import {
   quizPlan,
   secondsLeft,
   type PlannedQuestion,
+  yearAnswerStats,
 } from './quiz'
+import { YearAnswers } from './YearAnswers'
 import './quiz.css'
 
 type Props = {
@@ -182,7 +184,13 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
               </span>
             </div>
             <h3 className="quiz-panel__question">{current.question.text}</h3>
-            {shownQuestion ? (
+            {shownQuestion && current.question.answerType === 'year' ? (
+              <YearAnswers
+                range={current.question.options}
+                stats={yearAnswerStats(answers, guests, current.question.options, right)}
+                correct={typeof right === 'number' ? right : undefined}
+              />
+            ) : shownQuestion ? (
               <ul className="quiz-answers" aria-label="Svar">
                 {CHOICES.map((choice) => {
                   const isRight = showCorrect && right === choice
@@ -220,7 +228,7 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
         </p>
 
         <div className="quiz-panel__actions">
-          {shownQuestion && (
+          {shownQuestion && isChoiceQuestion(current?.question) && (
             <Button variant="secondary" size="large" onClick={() => setShowCorrect((v) => !v)} aria-pressed={showCorrect}>
               {showCorrect ? 'Dölj rätt svar' : 'Visa rätt svar'}
             </Button>
