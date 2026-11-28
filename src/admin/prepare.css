@@ -512,3 +512,30 @@
   font-weight: 700;
   color: var(--color-green);
 }
+
+/* Provlyssning på Förbered kvällen (#106) */
+.song-editor__listen {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  color: var(--color-gold);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.song-editor__listen:disabled {
+  color: var(--color-text-subtle);
+  cursor: default;
+}
+
+.song-editor__listen-error {
+  margin: 0;
+}
