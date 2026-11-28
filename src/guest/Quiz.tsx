@@ -17,6 +17,11 @@ type Props = {
   live: LiveState
   /** *Till provningen*: gästen lämnar quizvyn tills nästa fråga visas. */
   onLeave?: () => void
+  /**
+   * Förhandsvisning på Förbered kvällen (#131): inga anrop till databasen.
+   * Svaret hålls lokalt och klientens klocka räcker, eftersom inget räknas.
+   */
+  preview?: boolean
 }
 
 /** Var frågan ligger: ”Låt 2 · fråga 1 av 3”, och om nästa fråga gäller samma låt. */
@@ -44,7 +49,7 @@ export function questionPosition(config: EventConfig | null, qId: string) {
  * i serverns tid (`.info/serverTimeOffset`), så att mobilens klocka eller en
  * omladdning inte ändrar sluttiden.
  */
-export function Quiz({ eventId, uid, config, live, onLeave }: Props) {
+export function Quiz({ eventId, uid, config, live, onLeave, preview = false }: Props) {
   const quiz = live.quiz
   const [offset, setOffset] = useState(0)
   const [now, setNow] = useState(() => Date.now())
@@ -52,7 +57,7 @@ export function Quiz({ eventId, uid, config, live, onLeave }: Props) {
   const [pending, setPending] = useState<AnswerValue | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => subscribeServerTimeOffset(setOffset), [])
+  useEffect(() => (preview ? undefined : subscribeServerTimeOffset(setOffset)), [preview])
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 250)
@@ -64,9 +69,9 @@ export function Quiz({ eventId, uid, config, live, onLeave }: Props) {
     setAnswer(null)
     setPending(null)
     setError(null)
-    if (!qId) return
+    if (!qId || preview) return
     return subscribeOwnAnswer(eventId, qId, uid, setAnswer)
-  }, [eventId, qId, uid])
+  }, [eventId, qId, uid, preview])
 
   const timing = quizTiming(live)
   const currentQId = quiz?.qId
@@ -116,6 +121,10 @@ export function Quiz({ eventId, uid, config, live, onLeave }: Props) {
 
   async function choose(choice: AnswerValue) {
     if (!currentQId || !open) return
+    if (preview) {
+      setAnswer({ choice, at: Date.now() })
+      return
+    }
     setPending(choice)
     setError(null)
     try {
