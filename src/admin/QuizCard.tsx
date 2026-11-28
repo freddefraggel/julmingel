@@ -3,6 +3,7 @@ import { getDeviceId, getTrackInfo, isLoggedIn, parseTrackLink, pause, startSong
 import type { Choice } from '../types'
 import { Button, Card } from '../ui'
 import { CountryPicker } from './CountryPicker'
+import { GuestPreview } from './GuestPreview'
 import { ImageField } from './ImageField'
 import {
   CHOICES,
@@ -55,6 +56,8 @@ export function QuizCard({ eventId, draft, assets, onEdit, onAnswerImage, newId 
   const [looking, setLooking] = useState<Record<string, boolean>>({})
   // Provlyssning medan admin skriver frågorna (#106).
   const [preview, setPreview] = useState<Preview | null>(null)
+  // Frågan som förhandsvisas som gäst (#131).
+  const [guestPreview, setGuestPreview] = useState<{ songId: string; qId: string } | null>(null)
 
   /** Spelar låten från ”Starta vid” på enheten som är vald under Spotify. */
   async function listen(s: DraftSong, number: number) {
@@ -318,10 +321,20 @@ export function QuizCard({ eventId, draft, assets, onEdit, onAnswerImage, newId 
               onChange={(change) => setQuestion(song.songId, question.qId, change)}
               onMove={(step) => setSong(song.songId, (s) => ({ ...s, questions: move(s.questions, questionIndex, step) }))}
               onRemove={() => removeQuestion(song, question.qId)}
+              onPreview={() => setGuestPreview({ songId: song.songId, qId: question.qId })}
               onImage={(choice, imageId) => onAnswerImage(question.qId, choice, imageId)}
             />
           )}
         </section>
+      )}
+      {guestPreview && (
+        <GuestPreview
+          draft={draft}
+          songId={guestPreview.songId}
+          qId={guestPreview.qId}
+          assets={assets}
+          onClose={() => setGuestPreview(null)}
+        />
       )}
     </Card>
   )
@@ -339,10 +352,12 @@ type QuestionEditorProps = {
   onChange: (change: (q: DraftQuestion) => DraftQuestion) => void
   onMove: (step: -1 | 1) => void
   onRemove: () => void
+  /** Förhandsvisa frågan som gästen ser den. */
+  onPreview: () => void
   onImage: (choice: Choice, imageId: string) => Promise<void>
 }
 
-function QuestionEditor({ eventId, number, index, count, question, spotifyUri, assets, onChange, onMove, onRemove, onImage }: QuestionEditorProps) {
+function QuestionEditor({ eventId, number, index, count, question, spotifyUri, assets, onChange, onMove, onRemove, onPreview, onImage }: QuestionEditorProps) {
   return (
     <div className="question-editor">
       <div className="question-editor__head">
@@ -373,6 +388,9 @@ function QuestionEditor({ eventId, number, index, count, question, spotifyUri, a
             ))}
           </div>
         </div>
+        <button type="button" className="question-editor__preview" onClick={onPreview}>
+          Förhandsvisa som gäst
+        </button>
         <RowActions label={`fråga ${number}`} index={index} count={count} onMove={onMove} onRemove={onRemove} />
       </div>
 

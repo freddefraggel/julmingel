@@ -232,6 +232,59 @@ describe('Musikquiz', () => {
 
   const quiz = () => screen.getByRole('heading', { name: /^Musikquiz/ }).closest('.card') as HTMLElement
 
+  describe('Förhandsvisa som gäst', () => {
+    it('visar frågan som gästen ser den, med osparade ändringar, och skriver inget', async () => {
+      await open(withQuiz)
+      fireEvent.change(screen.getByLabelText('Fråga'), { target: { value: 'Vilket år kom låten?' } })
+      fireEvent.click(within(quiz()).getByRole('button', { name: 'Förhandsvisa som gäst' }))
+      const dialog = screen.getByRole('dialog', { name: 'Förhandsvisning som gäst' })
+      expect(within(dialog).getByText('Inget sparas, och gästerna ser inget.')).toBeInTheDocument()
+      expect(within(dialog).getByRole('heading', { name: 'Vilket år kom låten?' })).toBeInTheDocument()
+      expect(within(dialog).getByText('Låt 1 · fråga 1 av 1')).toBeInTheDocument()
+      fireEvent.click(within(dialog).getByRole('button', { name: 'B: 1985' }))
+      expect(within(dialog).getByRole('button', { name: 'B: 1985' })).toHaveAttribute('aria-pressed', 'true')
+      expect(mocked.savePreparation).not.toHaveBeenCalled()
+    })
+
+    it('flikarna visar Lyssna noga och Tiden är ute, och Stäng och Escape stänger', async () => {
+      await open(withQuiz)
+      fireEvent.click(within(quiz()).getByRole('button', { name: 'Förhandsvisa som gäst' }))
+      const dialog = screen.getByRole('dialog', { name: 'Förhandsvisning som gäst' })
+      fireEvent.click(within(dialog).getByRole('tab', { name: 'Lyssna noga' }))
+      expect(within(dialog).getByRole('heading', { name: 'Lyssna noga …' })).toBeInTheDocument()
+      fireEvent.click(within(dialog).getByRole('tab', { name: 'Tiden är ute' }))
+      expect(within(dialog).getByRole('heading', { name: 'Tiden är ute!' })).toBeInTheDocument()
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Stäng förhandsvisningen' }))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      fireEvent.click(within(quiz()).getByRole('button', { name: 'Förhandsvisa som gäst' }))
+      fireEvent.keyDown(window, { key: 'Escape' })
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('bildfråga: bilderna visas som hos gästen', async () => {
+      mocked.subscribeAssets.mockImplementation((_e, callback) => {
+        callback({ i1: 'data:image/webp;base64,AAA', i2: 'data:image/webp;base64,BBB', i3: 'data:image/webp;base64,CCC', i4: 'data:image/webp;base64,DDD' })
+        return () => {}
+      })
+      await open({
+        ...withQuiz,
+        config: {
+          ...withQuiz.config!,
+          questions: { q1: { songId: 's1', order: 1, text: 'Vilken film?', answerType: 'image', options: { A: 'i1', B: 'i2', C: 'i3', D: 'i4' } } },
+        },
+      })
+      fireEvent.click(within(quiz()).getByRole('button', { name: 'Förhandsvisa som gäst' }))
+      const dialog = screen.getByRole('dialog', { name: 'Förhandsvisning som gäst' })
+      const images = dialog.querySelectorAll('.quiz-option__image img')
+      expect([...images].map((img) => img.getAttribute('src'))).toEqual([
+        'data:image/webp;base64,AAA',
+        'data:image/webp;base64,BBB',
+        'data:image/webp;base64,CCC',
+        'data:image/webp;base64,DDD',
+      ])
+    })
+  })
+
   it('Lyssna spelar låten från Starta vid, och Pausa pausar', async () => {
     const mockedSpotify = vi.mocked(spotify)
     mockedSpotify.startSong.mockImplementation(async (cue) => ({ kind: 'played', cue }))
