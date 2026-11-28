@@ -2,7 +2,7 @@ import { act, cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as data from '../data'
 import type { Answer, EventConfig, EventReveal } from '../types'
-import { pointsSoFar, Review, songTitle } from './Review'
+import { pointsSoFar, Review, songTitle, verdictText } from './Review'
 
 vi.mock('../data', () => ({
   subscribeReveal: vi.fn(),
@@ -53,14 +53,14 @@ describe('Rättning på mobilen', () => {
   it('säger Rätt när gästen hade rätt', () => {
     render(<Review eventId="demo" uid="u1" config={config} live={{ stage: 'wrapup', wrapup: { step: 'review', qId: 'q2' } }} />)
     expect(screen.getByText('Rätt · ditt svar')).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('Rätt! +1 poäng.')
+    expect(screen.getByRole('status')).toHaveTextContent('Rätt! +2 poäng.')
   })
 
   it('räknar poängen bara bland frågorna som har rättats', () => {
     render(<Review eventId="demo" uid="u1" config={config} live={{ stage: 'wrapup', wrapup: { step: 'review', qId: 'q2' } }} />)
-    expect(screen.getByText('1 p')).toBeInTheDocument()
-    act(() => pushReveal({ correct: { q1: 'B', q2: 'A', q3: 'C' } }))
     expect(screen.getByText('2 p')).toBeInTheDocument()
+    act(() => pushReveal({ correct: { q1: 'B', q2: 'A', q3: 'C' } }))
+    expect(screen.getByText('4 p')).toBeInTheDocument()
   })
 
   it('säger till när gästen inte svarade', () => {
@@ -93,8 +93,22 @@ describe('Rättning på mobilen', () => {
     expect(songTitle(null, 's1', 0)).toBe('Låt ?')
   })
 
+  it('verdictText: 2 p för rätt på A–D, och 3/2/1 p för årtal', () => {
+    expect(verdictText({ choice: 'A', at: 1 }, 'A')).toBe('Rätt! +2 poäng.')
+    expect(verdictText({ choice: 'B', at: 1 }, 'A')).toBe('Nära! Ingen poäng på den här.')
+    expect(verdictText(null, 'A')).toBe('Du svarade inte på den här.')
+    expect(verdictText({ choice: 1984, at: 1 }, 1984)).toBe('Rätt! +3 poäng.')
+    expect(verdictText({ choice: 1983, at: 1 }, 1984)).toBe('1 år ifrån – +2 poäng.')
+    expect(verdictText({ choice: 1986, at: 1 }, 1984)).toBe('2 år ifrån – +1 poäng.')
+    expect(verdictText({ choice: 1990, at: 1 }, 1984)).toBe('Nära! Ingen poäng på den här.')
+  })
+
+  it('pointsSoFar räknar årtal som topplistan', () => {
+    expect(pointsSoFar({ q1: 'B', q2: 1984 }, { q1: { choice: 'B', at: 1 }, q2: { choice: 1985, at: 1 } })).toBe(4)
+  })
+
   it('pointsSoFar', () => {
-    expect(pointsSoFar({ q1: 'B', q2: 'A' }, { q1: { choice: 'B', at: 1 }, q2: null })).toBe(1)
+    expect(pointsSoFar({ q1: 'B', q2: 'A' }, { q1: { choice: 'B', at: 1 }, q2: null })).toBe(2)
     expect(pointsSoFar(undefined, {})).toBe(0)
   })
 })
