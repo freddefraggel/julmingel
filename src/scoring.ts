@@ -39,15 +39,42 @@ export function starsFor(at: number, timing: QuestionTiming): number {
 
 const byName = new Intl.Collator('sv').compare
 
+/** Poäng för rätt svar på en fråga med A–D (text eller bild). */
+export const CHOICE_POINTS = 2
+/** Poäng för exakt rätt år; ett poäng mindre per år ifrån. */
+export const YEAR_POINTS = 3
+
+/**
+ * Poäng för ett svar (#109):
+ * - A–D: 2 för rätt svar, annars 0.
+ * - Årtal (facit är ett heltal): max(0, 3 − |svar − facit|), alltså 3 för
+ *   exakt rätt år, 2 för ett år ifrån, 1 för två år ifrån och annars 0.
+ * Inget svar, eller ett svar av fel sort, ger 0.
+ */
+export function pointsFor(choice: AnswerValue | null | undefined, correct: AnswerValue): number {
+  if (typeof correct === 'number') {
+    if (typeof choice !== 'number') return 0
+    return Math.max(0, YEAR_POINTS - Math.abs(choice - correct))
+  }
+  return choice === correct ? CHOICE_POINTS : 0
+}
+
+/** Högsta möjliga poäng på en fråga, efter facit. */
+export function maxPointsFor(correct: AnswerValue): number {
+  return typeof correct === 'number' ? YEAR_POINTS : CHOICE_POINTS
+}
+
 /**
  * Räknar poäng och stjärnor för alla gäster och sorterar topplistan.
  *
- * - 1 poäng per rätt svar; stjärnor bara för rätt svar.
+ * - Poäng per svar enligt `pointsFor`: 2 för rätt på A–D, 3/2/1 för årtal.
+ * - Stjärnor för alla svar som ger poäng, också årtal som är 1–2 år fel.
  * - Sortering: poäng, stjärnor, namn. Lika poäng och lika stjärnor ger delad
  *   placering (1, 1, 3, …).
  * - Alla i `guests` kommer med, även de som inte svarat. Den som svarat utan
  *   att finnas bland gästerna (t.ex. borttagen dubblett) räknas inte.
- * - Frågor utan facit eller utan tidpunkt hoppas över.
+ * - Frågor utan facit eller utan tidpunkt hoppas över. Frågetypen syns på
+ *   facit: ett heltal är ett årtal, en bokstav är A–D.
  */
 export function score(
   answers: Record<string, Record<string, Answer>> | undefined,
@@ -61,11 +88,13 @@ export function score(
   for (const [qId, byUid] of Object.entries(answers ?? {})) {
     const right = correct?.[qId]
     const timing = quizConfig[qId]
-    if (!right || !timing) continue
+    if (right === undefined || right === null || !timing) continue
     for (const [uid, answer] of Object.entries(byUid ?? {})) {
       const total = totals.get(uid)
-      if (!total || answer?.choice !== right) continue
-      total.points += 1
+      if (!total || !answer) continue
+      const points = pointsFor(answer.choice, right)
+      if (points === 0) continue
+      total.points += points
       total.stars += starsFor(answer.at, timing)
     }
   }
