@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Answer, Choice, GuestRatings } from './types'
-import { gloggOfEvening, score, starsFor, toLeaderboard, type QuizConfig } from './scoring'
+import type { Answer, AnswerValue, Choice, GuestRatings } from './types'
+import { gloggOfEvening, maxPointsFor, pointsFor, score, starsFor, toLeaderboard, type QuizConfig } from './scoring'
 
 const timing = { openedAt: 1_000_000, durationMs: 20_000 }
 /** Svar när `left` av tiden är kvar (0–1). */
@@ -38,12 +38,45 @@ describe('starsFor', () => {
   })
 })
 
+describe('pointsFor', () => {
+  it('vanliga frågor: rätt ger 2 p, fel ger 0 p, inget svar ger 0 p', () => {
+    expect(pointsFor('A', 'A')).toBe(2)
+    expect(pointsFor('B', 'A')).toBe(0)
+    expect(pointsFor(undefined, 'A')).toBe(0)
+    expect(pointsFor(null, 'A')).toBe(0)
+  })
+
+  it.each([
+    [1984, 3],
+    [1983, 2],
+    [1985, 2],
+    [1982, 1],
+    [1986, 1],
+    [1981, 0],
+    [1987, 0],
+    [2020, 0],
+  ])('årtal: svaret %s när rätt år är 1984 ger %s p', (year, points) => {
+    expect(pointsFor(year, 1984)).toBe(points)
+  })
+
+  it('årtal: inget svar eller en bokstav ger 0 p, och ett årtal på en vanlig fråga ger 0 p', () => {
+    expect(pointsFor(undefined, 1984)).toBe(0)
+    expect(pointsFor('A', 1984)).toBe(0)
+    expect(pointsFor(1984, 'A')).toBe(0)
+  })
+
+  it('maxPointsFor: 2 för A–D och 3 för årtal', () => {
+    expect(maxPointsFor('C')).toBe(2)
+    expect(maxPointsFor(1984)).toBe(3)
+  })
+})
+
 describe('score', () => {
   const quiz: QuizConfig = { q1: timing, q2: timing }
   const correct: Record<string, Choice> = { q1: 'A', q2: 'B' }
   const ans = (choice: Choice, left: number): Answer => ({ choice, at: atLeft(left) })
 
-  it('1 poäng per rätt svar och stjärnor bara för rätt svar', () => {
+  it('2 poäng per rätt svar och stjärnor bara för svar som ger poäng', () => {
     const rows = score(
       {
         q1: { u1: ans('A', 0.9), u2: ans('C', 0.9) },
@@ -54,8 +87,8 @@ describe('score', () => {
       { u1: { name: 'Anna' }, u2: { name: 'Bo' } },
     )
     expect(rows).toEqual([
-      { uid: 'u1', name: 'Anna', points: 2, stars: 5, rank: 1 },
-      { uid: 'u2', name: 'Bo', points: 1, stars: 0, rank: 2 },
+      { uid: 'u1', name: 'Anna', points: 4, stars: 5, rank: 1 },
+      { uid: 'u2', name: 'Bo', points: 2, stars: 0, rank: 2 },
     ])
   })
 
@@ -69,7 +102,7 @@ describe('score', () => {
       quiz,
       { a: { name: 'Örjan' }, b: { name: 'Zara' }, c: { name: 'Åsa' }, d: { name: 'Ylva' } },
     )
-    // d: 2 p; b: 1 p 3★; Åsa före Örjan i svensk ordning, båda 1 p 1★
+    // d: 4 p; b: 2 p 3★; Åsa före Örjan i svensk ordning, båda 2 p 1★
     expect(rows.map((r) => [r.name, r.rank])).toEqual([
       ['Ylva', 1],
       ['Zara', 2],
@@ -118,7 +151,51 @@ describe('score', () => {
       { q1: timing, q2: timing },
       { a: { name: 'Anna' } },
     )
-    expect(rows[0]).toMatchObject({ points: 1, stars: 3 })
+    expect(rows[0]).toMatchObject({ points: 2, stars: 3 })
+  })
+
+  it('årtal: 3/2/1 p efter hur nära, och inget svar ger 0 p', () => {
+    const correctYear: Record<string, AnswerValue> = { q1: 1984 }
+    const year = (choice: number, left: number): Answer => ({ choice, at: atLeft(left) })
+    const rows = score(
+      { q1: { a: year(1984, 0.1), b: year(1985, 0.1), c: year(1982, 0.1), d: year(1981, 0.1) } },
+      correctYear,
+      quiz,
+      { a: { name: 'Anna' }, b: { name: 'Bo' }, c: { name: 'Cia' }, d: { name: 'Dan' }, e: { name: 'Eva' } },
+    )
+    expect(rows.map((r) => [r.name, r.points])).toEqual([
+      ['Anna', 3],
+      ['Bo', 2],
+      ['Cia', 1],
+      ['Dan', 0],
+      ['Eva', 0],
+    ])
+  })
+
+  it('stjärnor ges också för ett årtal som är 2 år fel, men inte 3 år fel', () => {
+    const year = (choice: number): Answer => ({ choice, at: atLeft(0.9) })
+    const rows = score({ q1: { a: year(1986), b: year(1987) } }, { q1: 1984 }, quiz, { a: { name: 'Anna' }, b: { name: 'Bo' } })
+    expect(rows).toEqual([
+      { uid: 'a', name: 'Anna', points: 1, stars: 3, rank: 1 },
+      { uid: 'b', name: 'Bo', points: 0, stars: 0, rank: 2 },
+    ])
+  })
+
+  it('blandar vanliga frågor och årtal: poäng, sedan stjärnor, sedan namn', () => {
+    const rows = score(
+      {
+        q1: { a: ans('A', 0.9), b: ans('B', 0.9) },
+        q2: { a: { choice: 1990, at: atLeft(0.1) }, b: { choice: 1984, at: atLeft(0.9) } },
+      },
+      { q1: 'A', q2: 1984 },
+      quiz,
+      { a: { name: 'Anna' }, b: { name: 'Bo' } },
+    )
+    // Anna: 2 p (A) + 0 p (6 år fel) = 2 p 3★; Bo: 0 p + 3 p = 3 p 3★
+    expect(rows.map((r) => [r.name, r.points, r.stars, r.rank])).toEqual([
+      ['Bo', 3, 3, 1],
+      ['Anna', 2, 3, 2],
+    ])
   })
 
   it('klarar tomma indata', () => {
@@ -131,7 +208,7 @@ describe('score', () => {
   it('toLeaderboard ger formen för results/leaderboard', () => {
     const rows = score({ q1: { a: ans('A', 1) } }, correct, quiz, { a: { name: 'Anna' }, b: { name: 'Bo' } })
     expect(toLeaderboard(rows)).toEqual({
-      a: { points: 1, stars: 3, rank: 1, name: 'Anna' },
+      a: { points: 2, stars: 3, rank: 1, name: 'Anna' },
       b: { points: 0, stars: 0, rank: 2, name: 'Bo' },
     })
   })

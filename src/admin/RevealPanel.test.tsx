@@ -78,7 +78,7 @@ describe('Avslöja topplistan hos admin', () => {
     await waitFor(() =>
       expect(mocked.writeResults).toHaveBeenLastCalledWith('demo', {
         'live/wrapup/revealStep': 1,
-        'results/leaderboard/u4': { points: 1, stars: 3, rank: 4, name: 'Dan' },
+        'results/leaderboard/u4': { points: 2, stars: 3, rank: 4, name: 'Dan' },
       }),
     )
     unmount()
@@ -87,7 +87,7 @@ describe('Avslöja topplistan hos admin', () => {
     await waitFor(() =>
       expect(mocked.writeResults).toHaveBeenLastCalledWith('demo', {
         'live/wrapup/revealStep': 4,
-        'results/leaderboard/u1': { points: 4, stars: 12, rank: 1, name: 'Anna' },
+        'results/leaderboard/u1': { points: 8, stars: 12, rank: 1, name: 'Anna' },
         'results/gloggOfEvening': { vanlig: { gId: 'g1', avg: 5 } },
       }),
     )
@@ -97,7 +97,7 @@ describe('Avslöja topplistan hos admin', () => {
     renderPanel({ stage: 'wrapup', wrapup: { step: 'reveal', revealStep: 4 } })
     const top = await screen.findByRole('region', { name: 'Topp 4' })
     expect(within(top).getByText('Anna')).toBeInTheDocument()
-    expect(within(top).getByText('4 poäng · 12 stjärnor')).toBeInTheDocument()
+    expect(within(top).getByText('8 poäng · 12 stjärnor')).toBeInTheDocument()
     expect(screen.getByText('Portvinsglögg')).toBeInTheDocument()
     expect(screen.getByText(/Hela topplistan och Kvällens glögg är avslöjade/)).toBeInTheDocument()
   })
