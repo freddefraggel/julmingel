@@ -133,6 +133,37 @@ describe('Quizfrågan', () => {
     expect(mocked.sendAnswer).not.toHaveBeenCalled()
   })
 
+  it('årtalsfråga: tidslinje i stället för A–D, svaret skickas som heltal, och rätt år syns inte', async () => {
+    const withYear: EventConfig = {
+      ...config,
+      questions: { ...config.questions, q3: { songId: 's2', order: 5, text: 'Vilket år kom låten?', answerType: 'year', options: { min: 1975, max: 1995 } } },
+    }
+    render(<Quiz eventId="demo" uid="u1" config={withYear} live={live('q3')} />)
+    expect(screen.getByRole('heading', { name: 'Vilket år kom låten?' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^A/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Ett år senare' }))
+    await waitFor(() => expect(mocked.sendAnswer).toHaveBeenCalledWith('demo', 'q3', 'u1', 1986))
+    act(() => pushAnswer({ choice: 1986, at: OPENED + 3_000 }))
+    expect(screen.getByRole('status')).toHaveTextContent('Sparat – du kan ändra tills tiden är ute')
+  })
+
+  it('årtalsfråga: Tiden är ute visar det låsta året', () => {
+    const withYear: EventConfig = {
+      ...config,
+      questions: { ...config.questions, q3: { songId: 's2', order: 5, text: 'Vilket år kom låten?', answerType: 'year', options: { min: 1975, max: 1995 } } },
+    }
+    atServerTime(OPENED + 2_000)
+    render(<Quiz eventId="demo" uid="u1" config={withYear} live={live('q3')} />)
+    act(() => pushAnswer({ choice: 1983, at: OPENED + 2_000 }))
+    act(() => {
+      atServerTime(OPENED + 21_000)
+      vi.advanceTimersByTime(500)
+    })
+    expect(screen.getByRole('heading', { name: 'Tiden är ute!' })).toBeInTheDocument()
+    expect(screen.getByText('1983')).toBeInTheDocument()
+    expect(screen.getByText(/om svaret ger poäng/)).toBeInTheDocument()
+  })
+
   it('Till provningen lämnar quizvyn', () => {
     const onLeave = vi.fn()
     render(<Quiz eventId="demo" uid="u1" config={config} live={{ stage: 'evening', quiz: { state: 'playing', songId: 's2', qId: 'q1' } }} onLeave={onLeave} />)
