@@ -1,7 +1,7 @@
 // Förbered kvällen: utkastet som admin redigerar, och hur det blir till
 // config/ och secret/. Rena funktioner utan Firebase, så att de kan testas.
 import { parseTrackLink } from '../spotify'
-import type { Choice, Criterion, EventConfig, GloggNumber, GuestClass, Question, Song } from '../types'
+import { isChoiceQuestion, type AnswerValue, type Choice, type ChoiceQuestion, type Criterion, type EventConfig, type GloggNumber, type GuestClass, type Question, type Song } from '../types'
 
 export const CLASSES: readonly GuestClass[] = ['vanlig', 'alkfri']
 export const CHOICES: readonly Choice[] = ['A', 'B', 'C', 'D']
@@ -14,7 +14,7 @@ export type Options = Record<Choice, string>
 export type DraftQuestion = {
   qId: string
   text: string
-  answerType: Question['answerType']
+  answerType: ChoiceQuestion['answerType']
   /** Svaren som text. Sparas när svarstypen är Text. */
   texts: Options
   /** Svaren som imageId. Sparas när svarstypen är Bild. Båda behålls, så att admin kan byta fram och tillbaka. */
@@ -51,7 +51,7 @@ export type Saved = {
   config: EventConfig | null
   joinCode: string | null
   numbers: Partial<Record<GuestClass, Record<GloggNumber, string>>> | null
-  correct?: Record<string, Choice> | null
+  correct?: Record<string, AnswerValue> | null
 }
 
 /** Skrivningarna under /events/{eventId}, i ett enda update()-anrop. */
@@ -104,6 +104,11 @@ export function parseStart(text: string): number | null {
   if (clock) return (Number(clock[1]) * 60 + Number(clock[2])) * 1000
   if (/^\d+(\.\d+)?$/.test(t)) return Math.round(Number(t) * 1000)
   return null
+}
+
+/** Facit som bokstav, eller null om det saknas eller är ett år. */
+function toChoice(value: AnswerValue | undefined): Choice | null {
+  return typeof value === 'string' ? value : null
 }
 
 /** 30000 → ”0:30”. */
@@ -185,7 +190,8 @@ function toDraftSongs(saved: Saved): DraftSong[] {
       questions: questions
         .filter(([, q]) => q.songId === songId)
         .map(([qId, q]) => {
-          const options = { ...emptyOptions(), ...q.options }
+          // Årtalsfrågor får sin egen redigering i #111; här finns bara A–D.
+          const options = { ...emptyOptions(), ...(isChoiceQuestion(q) ? q.options : {}) }
           const image = q.answerType === 'image'
           return {
             qId,
@@ -193,7 +199,7 @@ function toDraftSongs(saved: Saved): DraftSong[] {
             answerType: image ? 'image' : 'text',
             texts: image ? emptyOptions() : options,
             images: image ? options : emptyOptions(),
-            correct: saved.correct?.[qId] ?? null,
+            correct: toChoice(saved.correct?.[qId]),
           } satisfies DraftQuestion
         }),
     }))

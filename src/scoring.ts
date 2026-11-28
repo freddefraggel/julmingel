@@ -2,7 +2,7 @@
 // Rena funktioner utan Firebase-beroenden, så att de kan enhetstestas.
 import type {
   Answer,
-  Choice,
+  AnswerValue,
   Criterion,
   GloggNumber,
   GloggOfEvening,
@@ -51,7 +51,7 @@ const byName = new Intl.Collator('sv').compare
  */
 export function score(
   answers: Record<string, Record<string, Answer>> | undefined,
-  correct: Record<string, Choice> | undefined,
+  correct: Record<string, AnswerValue> | undefined,
   quizConfig: QuizConfig,
   guests: Record<string, Pick<Guest, 'name'>> | undefined,
 ): ScoreRow[] {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { showReview, subscribeAnswers, subscribeAssets, subscribeCorrect } from '../data'
 import { formatPosition, replaySong, REVIEW_PLAYBACK, songLabel, startSong, type StartResult } from '../spotify'
-import type { Answer, Choice, EventConfig, Guest, LiveState } from '../types'
+import { optionOf, type Answer, type AnswerValue, type EventConfig, type Guest, type LiveState } from '../types'
 import { Button } from '../ui'
 import { answerStats, CHOICES, positionLabel, quizPlan, type PlannedQuestion } from './quiz'
 import './quiz.css'
@@ -25,7 +25,7 @@ export function ReviewPanel({ eventId, config, live, guests, disabled, save }: P
   const index = plan.findIndex((p) => p.qId === currentId)
   const current = plan[index] ?? null
 
-  const [correct, setCorrect] = useState<Record<string, Choice>>({})
+  const [correct, setCorrect] = useState<Record<string, AnswerValue>>({})
   const [answers, setAnswers] = useState<Record<string, Answer>>({})
   const [assets, setAssets] = useState<Record<string, string>>({})
   const [playback, setPlayback] = useState<StartResult | null>(null)
@@ -102,14 +102,14 @@ export function ReviewPanel({ eventId, config, live, guests, disabled, save }: P
                 {positionLabel(current)} · totalt {current.overall} av {plan.length}
               </span>
               <strong>
-                {right ? stats.counts[right] : 0} av {guestCount} hade rätt
+                {typeof right === 'string' ? stats.counts[right] : 0} av {guestCount} hade rätt
               </strong>
             </div>
             <h3 className="quiz-panel__question">{current.question.text}</h3>
             <ul className="review-answers" aria-label="Svarsfördelning">
               {CHOICES.map((choice) => {
                 const isRight = right === choice
-                const option = current.question.options[choice]
+                const option = optionOf(current.question, choice)
                 const count = stats.counts[choice]
                 return (
                   <li key={choice} className={`review-answer${isRight ? ' review-answer--right' : ''}`}>

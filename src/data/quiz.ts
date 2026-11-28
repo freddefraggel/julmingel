@@ -1,5 +1,5 @@
 import { get, ref, serverTimestamp, set, update } from 'firebase/database'
-import type { Answer, AnsweredCount, Choice, EventReveal, EventSecret, QuestionTiming } from '../types'
+import type { Answer, AnsweredCount, AnswerValue, EventReveal, EventSecret, QuestionTiming } from '../types'
 import { eventPath, subscribe, type OnError } from './db'
 import { firebase } from './firebase'
 
@@ -54,13 +54,13 @@ export function subscribeAnswers(
   return subscribe<Record<string, Answer>>(eventPath(eventId, 'answers', qId), (answers) => callback(answers ?? {}), onError)
 }
 
-/** Facit, qId → rätt svar. Bara admin får läsa det. */
+/** Facit, qId → rätt svar (A–D, eller ett år på en årtalsfråga). Bara admin får läsa det. */
 export function subscribeCorrect(
   eventId: string,
-  callback: (correct: Record<string, Choice>) => void,
+  callback: (correct: Record<string, AnswerValue>) => void,
   onError?: OnError,
 ): () => void {
-  return subscribe<Record<string, Choice>>(eventPath(eventId, 'secret', 'correct'), (correct) => callback(correct ?? {}), onError)
+  return subscribe<Record<string, AnswerValue>>(eventPath(eventId, 'secret', 'correct'), (correct) => callback(correct ?? {}), onError)
 }
 
 /** Gästens eget svar på en fråga, eller null. */
@@ -78,7 +78,7 @@ export function subscribeOwnAnswer(
  * Gästens svar. Tiden sätts av servern, och databasreglerna nekar svaret om
  * frågan inte är den öppna eller om tiden är ute. Varje byte skriver om svaret.
  */
-export function sendAnswer(eventId: string, qId: string, uid: string, choice: Choice): Promise<void> {
+export function sendAnswer(eventId: string, qId: string, uid: string, choice: AnswerValue): Promise<void> {
   return set(ref(firebase().db, eventPath(eventId, 'answers', qId, uid)), { choice, at: serverTimestamp() })
 }
 
@@ -91,7 +91,7 @@ export function setAnsweredCount(eventId: string, answered: AnsweredCount): Prom
  * Rättning: visar en fråga för gästerna. Rätt svar kopieras från secret/ till
  * reveal/ i samma anrop, så att det syns först när frågan gås igenom.
  */
-export function showReview(eventId: string, qId: string, correct: Choice): Promise<void> {
+export function showReview(eventId: string, qId: string, correct: AnswerValue): Promise<void> {
   return update(ref(firebase().db, eventPath(eventId)), {
     'live/wrapup/qId': qId,
     [`reveal/correct/${qId}`]: correct,

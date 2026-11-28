@@ -12,7 +12,7 @@ import {
 } from '../data'
 import { quizTiming } from '../live'
 import { getDeviceId, getPlaybackMode, isLoggedIn, pause, replaySong, songLabel, startSong, type StartResult } from '../spotify'
-import type { Answer, Choice, EventConfig, Guest, LiveState } from '../types'
+import { optionOf, type Answer, type AnswerValue, type EventConfig, type Guest, type LiveState } from '../types'
 import { Button } from '../ui'
 import {
   answerStats,
@@ -55,7 +55,7 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
   const shownId = state === 'open' || state === 'closed' ? quiz?.qId : undefined
 
   const [answers, setAnswers] = useState<Record<string, Answer>>({})
-  const [correct, setCorrect] = useState<Record<string, Choice>>({})
+  const [correct, setCorrect] = useState<Record<string, AnswerValue>>({})
   const [assets, setAssets] = useState<Record<string, string>>({})
   const [offset, setOffset] = useState(0)
   const [now, setNow] = useState(() => Date.now())
@@ -186,7 +186,7 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
               <ul className="quiz-answers" aria-label="Svar">
                 {CHOICES.map((choice) => {
                   const isRight = showCorrect && right === choice
-                  const option = current.question.options[choice]
+                  const option = optionOf(current.question, choice)
                   return (
                     <li key={choice} className={`quiz-answer${isRight ? ' quiz-answer--right' : ''}`}>
                       <span className="quiz-answer__meta">
