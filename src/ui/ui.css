@@ -326,3 +326,188 @@
     transform: translate(18px, 100dvh);
   }
 }
+
+/* Tidslinje för årtalsfrågor (#111–#113) */
+.year-timeline {
+  position: relative;
+  width: 100%;
+}
+
+.year-timeline__track {
+  position: relative;
+  height: 72px;
+}
+
+.year-timeline--scored .year-timeline__track {
+  height: 96px;
+}
+
+.year-timeline__line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 34px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-border);
+}
+
+.year-timeline--scored .year-timeline__line {
+  top: 44px;
+}
+
+.year-timeline__band {
+  position: absolute;
+  top: 26px;
+  height: 20px;
+  border-radius: var(--radius-pill);
+}
+
+.year-timeline--scored .year-timeline__band {
+  top: 32px;
+  height: 28px;
+}
+
+.year-timeline__band--outer {
+  background: color-mix(in srgb, var(--color-gold) 16%, transparent);
+}
+
+.year-timeline__band--inner {
+  background: color-mix(in srgb, var(--color-gold) 32%, transparent);
+}
+
+.year-timeline__band--exact {
+  background: color-mix(in srgb, var(--color-gold) 55%, transparent);
+  min-width: 6px;
+  transform: translateX(-3px);
+}
+
+.year-timeline__points {
+  position: absolute;
+  top: 4px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--color-gold);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.year-timeline__tick {
+  position: absolute;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--color-text-faint);
+}
+
+.year-timeline__tick--big {
+  top: 18px;
+  height: 36px;
+  background: var(--color-text-subtle);
+}
+
+.year-timeline__tick--five {
+  top: 24px;
+  height: 24px;
+}
+
+.year-timeline__tick--small {
+  top: 28px;
+  height: 16px;
+}
+
+.year-timeline--scored .year-timeline__tick {
+  transform: translateY(10px);
+}
+
+.year-timeline__marker {
+  position: absolute;
+  pointer-events: none;
+}
+
+.year-timeline__marker--selected {
+  top: 22px;
+  width: 28px;
+  height: 28px;
+  margin-left: -14px;
+  border-radius: 50%;
+  background: var(--color-gold);
+  border: 4px solid var(--color-bg);
+  box-shadow: 0 0 0 2px var(--color-gold);
+  box-sizing: border-box;
+}
+
+.year-timeline__marker--mine {
+  top: 36px;
+  width: 20px;
+  height: 20px;
+  margin-left: -10px;
+  border-radius: 50%;
+  background: var(--color-text);
+  border: 3px solid var(--color-bg);
+  box-shadow: 0 0 0 2px var(--color-text);
+  box-sizing: border-box;
+}
+
+.year-timeline__marker--correct {
+  top: 30px;
+  width: 3px;
+  height: 32px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--color-gold);
+}
+
+.year-timeline__marker-label {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.year-timeline__marker--mine .year-timeline__marker-label {
+  top: calc(100% + 8px);
+  color: var(--color-text);
+}
+
+.year-timeline__marker--correct .year-timeline__marker-label {
+  top: calc(100% + 4px);
+  color: var(--color-gold);
+}
+
+/* Du och Rätt på samma år: skilj etiketterna åt. */
+.year-timeline__marker--mine + .year-timeline__marker--correct .year-timeline__marker-label {
+  transform: translateX(0);
+}
+
+.year-timeline__labels {
+  position: relative;
+  height: 20px;
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text-subtle);
+}
+
+.year-timeline__labels span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.year-timeline__labels .year-timeline__label--start {
+  transform: none;
+}
+
+.year-timeline__labels .year-timeline__label--end {
+  transform: translateX(-100%);
+}
+
+.year-timeline__labels .year-timeline__label--highlight {
+  color: var(--color-gold);
+}
