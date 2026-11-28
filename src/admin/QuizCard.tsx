@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from 'react'
-import { getTrackInfo, parseTrackLink } from '../spotify'
+import { getDeviceId, getTrackInfo, parseTrackLink, pause, startSong, type SongCue } from '../spotify'
 import type { Choice } from '../types'
 import { Button, Card } from '../ui'
 import { ImageField } from './ImageField'
 import {
   CHOICES,
+  formatStart,
   move,
   newQuestion,
   newSong,
@@ -28,6 +29,10 @@ type Props = {
   newId: (kind: 'songs' | 'questions') => string
 }
 
+type Preview =
+  | { songId: string; kind: 'starting' | 'playing' }
+  | { songId: string; kind: 'error'; message: string }
+
 /** Musikquizet på Förbered kvällen: låtar i spelordning och frågor per låt. Låten spelar vidare mellan frågorna. */
 export function QuizCard({ eventId, draft, assets, onEdit, onAnswerImage, newId }: Props) {
   const [songId, setSongId] = useState<string | null>(draft.songs[0]?.songId ?? null)
@@ -46,6 +51,39 @@ export function QuizCard({ eventId, draft, assets, onEdit, onAnswerImage, newId 
   }
   // Låtar vars titel och artist hämtas från Spotify just nu.
   const [looking, setLooking] = useState<Record<string, boolean>>({})
+  // Provlyssning medan admin skriver frågorna (#106).
+  const [preview, setPreview] = useState<Preview | null>(null)
+
+  /** Spelar låten från ”Starta vid” på enheten som är vald under Spotify. */
+  async function listen(s: DraftSong, number: number) {
+    const spotifyUri = parseTrackLink(s.link)
+    if (!spotifyUri) return
+    const cue: SongCue = {
+      songId: s.songId,
+      number,
+      spotifyUri,
+      startMs: parseStart(s.start) ?? 0,
+      title: s.title.trim() || undefined,
+      artist: s.artist.trim() || undefined,
+    }
+    setPreview({ songId: s.songId, kind: 'starting' })
+    const result = await startSong(cue)
+    setPreview(
+      result.kind === 'played'
+        ? { songId: s.songId, kind: 'playing' }
+        : {
+            songId: s.songId,
+            kind: 'error',
+            message: result.reason ?? 'Reservläget är valt. Välj fliken Spotify i rutan Spotify nedan för att lyssna här.',
+          },
+    )
+  }
+
+  async function stopListening() {
+    setPreview(null)
+    const deviceId = getDeviceId()
+    if (deviceId) await pause(deviceId).catch(() => {})
+  }
 
   /**
    * En ny giltig Spotify-länk: hämta titel och artist och fyll i de fält som
@@ -158,7 +196,29 @@ export function QuizCard({ eventId, draft, assets, onEdit, onAnswerImage, newId 
             <span className="prepare__hint" role="status">
               {looking[song.songId] ? 'Hämtar låtinfo …' : 'Låten spelar vidare mellan frågorna'}
             </span>
+            {preview?.songId === song.songId && preview.kind === 'playing' ? (
+              <button type="button" className="song-editor__listen" onClick={() => void stopListening()}>
+                <span aria-hidden="true">❚❚</span> Pausa
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="song-editor__listen"
+                disabled={!parseTrackLink(song.link) || (preview?.songId === song.songId && preview.kind === 'starting')}
+                onClick={() => void listen(song, songIndex + 1)}
+              >
+                <span aria-hidden="true">▶</span>{' '}
+                {preview?.songId === song.songId && preview.kind === 'starting'
+                  ? 'Startar …'
+                  : `Lyssna från ${formatStart(parseStart(song.start) ?? 0)}`}
+              </button>
+            )}
           </div>
+          {preview?.songId === song.songId && preview.kind === 'error' && (
+            <p className="prepare__warning song-editor__listen-error" role="alert">
+              {preview.message}
+            </p>
+          )}
           <div className="song-editor__fields">
             <Field label="Spotify-länk" className="song-editor__link" invalid={song.link.trim() !== '' && !parseTrackLink(song.link)}>
               {(props) => (

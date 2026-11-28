@@ -10,6 +10,8 @@ import PrepareEvening from './PrepareEvening'
 vi.mock('../spotify', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../spotify')>()),
   getTrackInfo: vi.fn(() => Promise.resolve(null)),
+  startSong: vi.fn(),
+  pause: vi.fn(() => Promise.resolve()),
 }))
 
 vi.mock('../data', () => ({
@@ -229,6 +231,39 @@ describe('Musikquiz', () => {
   }
 
   const quiz = () => screen.getByRole('heading', { name: /^Musikquiz/ }).closest('.card') as HTMLElement
+
+  it('Lyssna spelar låten från Starta vid, och Pausa pausar', async () => {
+    const mockedSpotify = vi.mocked(spotify)
+    mockedSpotify.startSong.mockImplementation(async (cue) => ({ kind: 'played', cue }))
+    localStorage.setItem('spotify.device', 'vardagsrum')
+    await open(withQuiz)
+    fireEvent.click(within(quiz()).getByRole('button', { name: /Lyssna från 0:30/ }))
+    await within(quiz()).findByRole('button', { name: /Pausa/ })
+    expect(mockedSpotify.startSong).toHaveBeenCalledWith(
+      expect.objectContaining({ songId: 's1', number: 1, spotifyUri: TRACK, startMs: 30_000, title: 'Last Christmas' }),
+    )
+    fireEvent.click(within(quiz()).getByRole('button', { name: /Pausa/ }))
+    expect(within(quiz()).getByRole('button', { name: /Lyssna från 0:30/ })).toBeInTheDocument()
+    expect(mockedSpotify.pause).toHaveBeenCalled()
+  })
+
+  it('Lyssna säger varför det inte går, t.ex. utan inloggning', async () => {
+    vi.mocked(spotify).startSong.mockImplementation(async (cue) => ({
+      kind: 'manual',
+      cue,
+      instruction: 'Starta låt 1',
+      reason: 'Inte inloggad mot Spotify.',
+    }))
+    await open(withQuiz)
+    fireEvent.click(within(quiz()).getByRole('button', { name: /Lyssna från/ }))
+    expect(await within(quiz()).findByRole('alert')).toHaveTextContent('Inte inloggad mot Spotify.')
+  })
+
+  it('Lyssna går inte utan giltig Spotify-länk', async () => {
+    await open(withQuiz)
+    fireEvent.change(screen.getByLabelText('Spotify-länk'), { target: { value: 'inte en länk' } })
+    expect(within(quiz()).getByRole('button', { name: /Lyssna från/ })).toBeDisabled()
+  })
 
   it('visar översikten och den valda låtens fält', async () => {
     await open(withQuiz)
