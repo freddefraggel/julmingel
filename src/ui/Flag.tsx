@@ -26,10 +26,23 @@ function displayNames(): Intl.DisplayNames | null {
   return names
 }
 
-/** ”SE” → ”Sverige”. Okänd kod ger koden själv. */
+/**
+ * Flaggor för delar av länder, som webbläsaren inte har namn på (#133).
+ * Koderna följer ISO 3166-2, som i country-flag-icons.
+ */
+const SUBDIVISIONS: Record<string, string> = {
+  'GB-ENG': 'England',
+  'GB-SCT': 'Skottland',
+  'GB-WLS': 'Wales',
+  'GB-NIR': 'Nordirland',
+  'ES-CT': 'Katalonien',
+}
+
+/** ”SE” → ”Sverige”, ”GB-SCT” → ”Skottland”. Okänd kod ger koden själv. */
 export function countryName(code: string): string {
   const upper = code.trim().toUpperCase()
   if (!upper) return ''
+  if (SUBDIVISIONS[upper]) return SUBDIVISIONS[upper]
   try {
     return displayNames()?.of(upper) ?? upper
   } catch {
@@ -45,7 +58,7 @@ export function allCountries(): Country[] {
   if (!list) {
     const byName = new Intl.Collator('sv').compare
     list = countries
-      .filter((code) => /^[A-Z]{2}$/.test(code) && flagLoader(code))
+      .filter((code) => (/^[A-Z]{2}$/.test(code) || code in SUBDIVISIONS) && flagLoader(code))
       .map((code) => ({ code, name: countryName(code) }))
       .filter((c) => c.name && c.name !== c.code)
       .sort((a, b) => byName(a.name, b.name))

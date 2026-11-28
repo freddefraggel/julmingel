@@ -20,6 +20,17 @@ describe('flaggor och länder', () => {
     expect(names.indexOf('Österrike')).toBeGreaterThan(names.indexOf('Zimbabwe'))
   })
 
+  it('England, Skottland, Wales och Nordirland finns, med svenska namn', () => {
+    const list = allCountries()
+    expect(list).toContainEqual({ code: 'GB-ENG', name: 'England' })
+    expect(list).toContainEqual({ code: 'GB-SCT', name: 'Skottland' })
+    expect(list).toContainEqual({ code: 'GB-WLS', name: 'Wales' })
+    expect(list).toContainEqual({ code: 'GB-NIR', name: 'Nordirland' })
+    expect(countryByName('skottland')).toBe('GB-SCT')
+    expect(isCountry('gb-wls')).toBe(true)
+    expect(countryName('GB-ENG')).toBe('England')
+  })
+
   it('kod från namn och kontroll av kod', () => {
     expect(countryByName('sverige')).toBe('SE')
     expect(countryByName(' Norge ')).toBe('NO')
