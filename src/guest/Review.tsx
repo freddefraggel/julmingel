@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { subscribeOwnAnswer, subscribeReveal } from '../data'
 import { optionOf, type Answer, type AnswerValue, type Choice, type EventConfig, type EventReveal, type LiveState } from '../types'
+import { maxPointsFor, pointsFor } from '../scoring'
 import { Garland } from '../ui'
 import { useAsset } from './assets'
 import { questionPosition } from './Quiz'
@@ -40,9 +41,21 @@ export function songTitle(config: EventConfig | null, songId: string, songNumber
   return artist ? `${title} – ${artist}` : title
 }
 
-/** Poäng hittills: 1 per rätt svar bland frågorna som har rättats. */
+/** Poäng hittills bland frågorna som har rättats, samma regler som topplistan (`pointsFor`). */
 export function pointsSoFar(correct: Record<string, AnswerValue> | undefined, answers: Record<string, Answer | null>): number {
-  return Object.entries(correct ?? {}).filter(([qId, right]) => answers[qId]?.choice === right).length
+  return Object.entries(correct ?? {}).reduce((sum, [qId, right]) => sum + pointsFor(answers[qId]?.choice, right), 0)
+}
+
+/** Texten under rättningen: vad svaret gav. */
+export function verdictText(answer: Answer | null, right: AnswerValue): string {
+  if (!answer) return 'Du svarade inte på den här.'
+  const points = pointsFor(answer.choice, right)
+  if (points === maxPointsFor(right)) return `Rätt! +${points} poäng.`
+  if (points > 0 && typeof right === 'number' && typeof answer.choice === 'number') {
+    const off = Math.abs(answer.choice - right)
+    return `${off} år ifrån – +${points} poäng.`
+  }
+  return 'Nära! Ingen poäng på den här.'
 }
 
 /** 7a. Rättning: rätt svar, gästens eget svar och poängen hittills. */
@@ -132,9 +145,9 @@ function ReviewOption({ choice, value, image, right, mine }: OptionProps) {
 
 function Verdict({ answer, right }: { answer: Answer | null | undefined; right: AnswerValue }) {
   if (answer === undefined) return null
-  const text = !answer ? 'Du svarade inte på den här.' : answer.choice === right ? 'Rätt! +1 poäng.' : 'Nära! Ingen poäng på den här.'
+  const text = verdictText(answer, right)
   return (
-    <p className={`review__verdict${answer?.choice === right ? ' review__verdict--right' : ''}`} role="status">
+    <p className={`review__verdict${answer && pointsFor(answer.choice, right) > 0 ? ' review__verdict--right' : ''}`} role="status">
       {text}
     </p>
   )
