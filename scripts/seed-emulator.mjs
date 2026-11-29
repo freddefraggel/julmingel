@@ -3,13 +3,16 @@
 //
 //   Admin:  admin@julmingel.test / julmingel   (bara i emulatorn)
 //           http://127.0.0.1:5173/julmingel/#/admin?e=demo
+//   Brygga: brygga@julmingel.test / julmingel  (Sonos-bryggans konto, uid i /bridges)
 //   Gäst:   http://127.0.0.1:5173/julmingel/#/?e=demo&k=glogg
 
 // Standardinstansen, som database.rules.json gäller för.
 const NAMESPACE = 'demo-glogg-mingel-default-rtdb'
-const AUTH = 'http://127.0.0.1:9099'
-const DB = 'http://127.0.0.1:9000'
+// Samma portar som npm run dev, eller de som firebase emulators:exec anger.
+const AUTH = `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST ?? '127.0.0.1:9099'}`
+const DB = `http://${process.env.FIREBASE_DATABASE_EMULATOR_HOST ?? '127.0.0.1:9000'}`
 const ADMIN = { email: 'admin@julmingel.test', password: 'julmingel' }
+const BRIDGE = { email: 'brygga@julmingel.test', password: 'julmingel' }
 const EVENT_ID = 'demo'
 
 async function waitFor(url, label) {
@@ -24,21 +27,22 @@ async function waitFor(url, label) {
   throw new Error(`${label} svarar inte på ${url}`)
 }
 
-async function identity(method) {
+async function identity(method, account) {
   const res = await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/accounts:${method}?key=demo-api-key`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...ADMIN, returnSecureToken: true }),
+    body: JSON.stringify({ ...account, returnSecureToken: true }),
   })
   return { ok: res.ok, body: await res.json() }
 }
 
-async function adminUid() {
-  const signUp = await identity('signUp')
+/** Skapar kontot i Auth-emulatorn, eller loggar in om det redan finns. */
+async function accountUid(account) {
+  const signUp = await identity('signUp', account)
   if (signUp.ok) return signUp.body.localId
-  const signIn = await identity('signInWithPassword')
+  const signIn = await identity('signInWithPassword', account)
   if (signIn.ok) return signIn.body.localId
-  throw new Error(`Kunde inte skapa admin-kontot: ${JSON.stringify(signUp.body)}`)
+  throw new Error(`Kunde inte skapa kontot ${account.email}: ${JSON.stringify(signUp.body)}`)
 }
 
 async function put(path, value) {
@@ -86,13 +90,16 @@ const demoEvent = {
 
 await waitFor(AUTH, 'Auth-emulatorn')
 await waitFor(DB, 'Databasemulatorn')
-const uid = await adminUid()
+const uid = await accountUid(ADMIN)
 await put(`admins/${uid}`, true)
+// Sonos-bryggans konto (#145): bara i /bridges, inte admin.
+await put(`bridges/${await accountUid(BRIDGE)}`, true)
 await put(`events/${EVENT_ID}`, demoEvent)
 await put(`eventIndex/${EVENT_ID}`, { name: demoEvent.config.name, updatedAt: Date.now() })
 
 console.log(`Emulatorn är fylld med testdata.
   Admin: ${ADMIN.email} / ${ADMIN.password}
          http://127.0.0.1:5173/julmingel/#/admin?e=${EVENT_ID}
+  Brygga: ${BRIDGE.email} / ${BRIDGE.password} (Sonos-bryggan)
   Gäst:  http://127.0.0.1:5173/julmingel/#/?e=${EVENT_ID}&k=${demoEvent.secret.joinCode}
   Appens databas i översikten: http://127.0.0.1:4000/database/${NAMESPACE}/data`)
