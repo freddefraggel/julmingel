@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest'
+import { decide, MAX_AGE_MS, parseEnv, sonosSpotifyMetadata, sonosSpotifyUri } from './logic.mjs'
+
+const now = 1_000_000
+const request = { id: 'r1', action: 'play', songId: 's1', startMs: 45_000, at: now - 1_000 }
+const base = { handledId: null, statusRequestId: null, mode: 'sonos', serverNow: now }
+
+describe('decide: vilka kommandon bryggan kör', () => {
+  it('kör ett nytt kommando i Sonos-läget', () => {
+    expect(decide(request, base)).toBe('run')
+  })
+
+  it('kör varje id en gång, också efter omstart när status redan kvitterar det', () => {
+    expect(decide(request, { ...base, handledId: 'r1' })).toBe('done')
+    expect(decide(request, { ...base, statusRequestId: 'r1' })).toBe('done')
+  })
+
+  it('ignorerar kommandon äldre än 15 s enligt serverns klocka', () => {
+    expect(decide({ ...request, at: now - MAX_AGE_MS - 1 }, base)).toBe('old')
+    expect(decide({ ...request, at: now - MAX_AGE_MS }, base)).toBe('run')
+    expect(decide({ ...request, at: undefined }, base)).toBe('old')
+  })
+
+  it('rör inte Sonos när läget är spotify, manual eller inte valt', () => {
+    expect(decide(request, { ...base, mode: 'spotify' })).toBe('mode')
+    expect(decide(request, { ...base, mode: 'manual' })).toBe('mode')
+    expect(decide(request, { ...base, mode: undefined })).toBe('mode')
+  })
+
+  it('inget giltigt kommando', () => {
+    expect(decide(null, base)).toBe('none')
+    expect(decide({ action: 'play' }, base)).toBe('none')
+  })
+})
+
+describe('parseEnv', () => {
+  it('läser KEY=VALUE, hoppar över kommentarer och tar bort citattecken', () => {
+    expect(parseEnv('# kommentar\nEVENT_ID=testkvall\nBRIDGE_PASSWORD="hemligt lösen"\n\nTOM=\r\nX = y ')).toEqual({
+      EVENT_ID: 'testkvall',
+      BRIDGE_PASSWORD: 'hemligt lösen',
+      TOM: '',
+      X: 'y',
+    })
+  })
+})
+
+describe('Spotify-låtar i Sonos', () => {
+  it('URI med sid och sn från #144', () => {
+    expect(sonosSpotifyUri('spotify:track:2FRnf9qhLbvw8fu4IBXx78', '9', '1')).toBe(
+      'x-sonos-spotify:spotify%3atrack%3a2FRnf9qhLbvw8fu4IBXx78?sid=9&flags=8224&sn=1',
+    )
+    expect(sonosSpotifyUri('https://open.spotify.com/track/x', '9', '1')).toBeNull()
+  })
+
+  it('metadata pekar på Spotify-tjänsten i Sonos (sid · 256 + 7)', () => {
+    const meta = sonosSpotifyMetadata('spotify:track:2FRnf9qhLbvw8fu4IBXx78', '9')
+    expect(meta).toContain('00032020spotify%3atrack%3a2FRnf9qhLbvw8fu4IBXx78')
+    expect(meta).toContain('SA_RINCON2311_X_#Svc2311-0-Token')
+  })
+})

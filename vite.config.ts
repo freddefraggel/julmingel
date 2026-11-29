@@ -14,7 +14,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     // Regeltesterna i tests/rules/ kräver emulatorn och körs med npm run test:rules.
-    include: ['src/**/*.test.{ts,tsx}'],
+    include: ['src/**/*.test.{ts,tsx}', 'bridge/**/*.test.mjs'],
     setupFiles: ['./src/test/setup.ts'],
   },
 })
