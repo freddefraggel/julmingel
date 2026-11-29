@@ -25,6 +25,14 @@ type Props = {
   compact?: boolean
   /** Sidan som Spotify-inloggningen kommer tillbaka till. */
   returnHash?: string
+  /**
+   * Inuti kortet Uppspelning (#149): inget eget kort och inga lägesflikar, och
+   * vald enhet rapporteras så att den sparas i config/player.
+   */
+  embedded?: boolean
+  /** Kvällens sparade enhet (config/player/spotifyDeviceId). */
+  selectedDeviceId?: string
+  onDevice?: (device: { id: string; name: string } | null) => void
 }
 
 /**
@@ -34,18 +42,22 @@ type Props = {
  * Listan visar bara enheter där Spotify-appen är vaken och inloggad på samma
  * konto – en iPad försvinner när iOS söver appen. Då visas en instruktion.
  */
-export function SpotifySetup({ compact = false, returnHash = '#/admin/forbered' }: Props = {}) {
+export function SpotifySetup({ compact = false, returnHash = '#/admin/forbered', embedded = false, selectedDeviceId, onDevice }: Props = {}) {
   const selectId = useId()
-  const [mode, setModeState] = useState<PlaybackMode>(getPlaybackMode)
+  const [modeState, setModeState] = useState<PlaybackMode>(getPlaybackMode)
+  // Inbäddat bestämmer kortet Uppspelning läget; här visas bara Spotify.
+  const mode: PlaybackMode = embedded ? 'spotify' : modeState
   const [loggedIn, setLoggedIn] = useState(isLoggedIn)
   const [devices, setDevices] = useState<SpotifyDevice[] | null>(null)
-  const [deviceId, setDeviceIdState] = useState(() => getDeviceId() ?? '')
+  const [deviceId, setDeviceIdState] = useState(() => selectedDeviceId || getDeviceId() || '')
   const [error, setError] = useState<string | null>(() => takeLoginError())
   const [busy, setBusy] = useState(false)
 
-  const chooseDevice = (id: string) => {
+  const chooseDevice = (id: string, list: SpotifyDevice[] | null = devices) => {
     setDeviceId(id || null)
     setDeviceIdState(id)
+    const device = list?.find((d) => d.id === id)
+    onDevice?.(id ? { id, name: device?.name ?? id } : null)
   }
 
   const loadDevices = useCallback(async () => {
@@ -56,9 +68,9 @@ export function SpotifySetup({ compact = false, returnHash = '#/admin/forbered' 
       setDevices(list)
       // Behåll vald enhet även om den inte syns just nu (då visas instruktionen).
       // Är ingen vald än tas den som spelar nu.
-      if (!getDeviceId()) {
+      if (!(selectedDeviceId || getDeviceId())) {
         const active = list.find((d) => d.is_active && d.id) ?? list.find((d) => d.id)
-        chooseDevice(active?.id ?? '')
+        chooseDevice(active?.id ?? '', list)
       }
     } catch (e) {
       setError(`Kunde inte hämta enheterna: ${e instanceof Error ? e.message : String(e)}`)
@@ -133,6 +145,31 @@ export function SpotifySetup({ compact = false, returnHash = '#/admin/forbered' 
       )}
     </div>
   )
+
+  if (embedded) {
+    return (
+      <div className="spotify-setup spotify-setup--embedded">
+        {!loggedIn ? (
+          <div className="spotify-setup__row">
+            <p className="muted">Logga in med kontot som har Spotify Premium, så startar appen låtarna själv.</p>
+            <Button size="small" onClick={login}>
+              Logga in med Spotify
+            </Button>
+          </div>
+        ) : (
+          <>
+            {picker}
+            {help}
+          </>
+        )}
+        {error && (
+          <p role="alert" className="form-error">
+            {error}
+          </p>
+        )}
+      </div>
+    )
+  }
 
   if (compact) {
     return (

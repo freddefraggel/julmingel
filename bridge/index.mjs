@@ -90,7 +90,8 @@ onValue(event('live/player/request'), (snapshot) => {
   handledId = request.id
   if (verdict === 'mode') return log(`Läget är ${player.mode ?? 'inte valt'}, inte sonos: rör inte Sonos (${request.action}).`)
   if (verdict === 'old') return log(`Ignorerar gammalt kommando ${request.action} (${request.id}).`)
-  queue = queue.then(() => run(request))
+  // Ett fel i ett kommando får aldrig stoppa kön för nästa.
+  queue = queue.then(() => run(request)).catch((e) => log('Fel i kommandot:', e.message))
 })
 
 async function run(request) {
@@ -101,9 +102,11 @@ async function run(request) {
   try {
     if (!room) throw new Error('Inget Sonos-rum är valt. Välj rum under Uppspelning.')
     if (request.action === 'play') {
-      if (!song) throw new Error('Hittar inte låten i kvällens låtlista.')
-      await sonos.play({ room, spotifyUri: song.spotifyUri, startMs: request.startMs ?? song.startMs ?? 0, volume: player.volume ?? 20 })
-      status = { state: 'playing', songId: request.songId }
+      // Kommandot kan ha med låtens länk (Spela 5 s, provlyssning av en osparad låt); annars kvällens låtlista.
+      const spotifyUri = request.spotifyUri ?? song?.spotifyUri
+      if (!spotifyUri) throw new Error('Hittar inte låten i kvällens låtlista.')
+      await sonos.play({ room, spotifyUri, startMs: request.startMs ?? song?.startMs ?? 0, volume: player.volume ?? 20 })
+      status = { state: 'playing', songId: request.songId ?? null }
     } else if (request.action === 'pause') {
       await sonos.pause(room)
       status = { state: 'paused', songId: request.songId ?? null }
@@ -115,7 +118,13 @@ async function run(request) {
     log('Fel:', e.message)
     status = { state: 'error', songId: request.songId ?? null, error: e.message }
   }
-  await set(event('live/player/status'), { ...status, requestId: request.id }).catch((e) => log('Kunde inte skriva status:', e.message))
+  // Firebase tar inte emot undefined; tomma fält skrivs inte.
+  const value = Object.fromEntries(Object.entries({ ...status, requestId: request.id }).filter(([, v]) => v !== undefined && v !== null))
+  try {
+    await set(event('live/player/status'), value)
+  } catch (e) {
+    log('Kunde inte skriva status:', e.message)
+  }
 }
 
 process.on('SIGINT', async () => {

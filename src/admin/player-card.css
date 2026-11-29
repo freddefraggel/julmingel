@@ -1,0 +1,104 @@
+/* Kortet Uppspelning (#149) */
+.player-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.player-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.player-card__modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.player-card__mode {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 64px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.player-card__mode--on {
+  border-color: var(--color-gold);
+  background: var(--color-surface-2);
+}
+
+.player-card__mode-name {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.player-card__ready {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-rose);
+}
+
+.player-card__ready--ok {
+  color: var(--color-green);
+}
+
+.player-card__section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+}
+
+.player-card__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.player-card__row .prepare__field {
+  flex: 1 1 180px;
+}
+
+.player-card__volume input {
+  width: 100%;
+  accent-color: var(--color-gold);
+}
+
+.player-card__test {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.player-card__test p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.player-card__ok {
+  font-weight: 700;
+  color: var(--color-green);
+}
+
+@media (max-width: 520px) {
+  .player-card__modes {
+    grid-template-columns: 1fr;
+  }
+}

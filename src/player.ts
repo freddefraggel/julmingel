@@ -23,7 +23,7 @@ import {
 } from './spotify'
 import type { LivePlayer, PlayerAction, PlayerConfig, PlayerMode, PlayerRequest, PlayerStatus } from './types'
 
-export { formatPosition, REVIEW_PLAYBACK, songLabel, type SongCue, type StartOptions } from './spotify'
+export { formatPosition, REVIEW_PLAYBACK, songCues, songLabel, type SongCue, type StartOptions } from './spotify'
 
 /**
  * Kvällens läge. Saknas config/player/mode används valet på admin-enheten som

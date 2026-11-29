@@ -1,5 +1,5 @@
 import { push, ref, serverTimestamp, set, update } from 'firebase/database'
-import type { PlayerConfig, PlayerRequest, PlayerStatus } from '../types'
+import type { LivePlayer, PlayerConfig, PlayerRequest, PlayerStatus } from '../types'
 import { eventPath, subscribe, type OnError } from './db'
 import { firebase } from './firebase'
 
@@ -38,4 +38,9 @@ export function subscribePlayerConfig(eventId: string, callback: (config: Player
 /** Ändrar valen i config/player, t.ex. läge, rum eller enhet. */
 export function savePlayerConfig(eventId: string, changes: Partial<PlayerConfig>): Promise<void> {
   return update(ref(firebase().db, eventPath(eventId, 'config', 'player')), changes)
+}
+
+/** live/player: senaste kommandot, dess status och Sonos-bryggan, eller {}. */
+export function subscribeLivePlayer(eventId: string, callback: (player: LivePlayer) => void, onError?: OnError): () => void {
+  return subscribe<LivePlayer>(eventPath(eventId, 'live', 'player'), (player) => callback(player ?? {}), onError)
 }

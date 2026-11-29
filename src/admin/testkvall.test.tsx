@@ -21,6 +21,12 @@ vi.mock('../spotify', async (importOriginal) => ({
 }))
 
 vi.mock('../data', () => ({
+  newPlayerRequestId: vi.fn(() => 'r1'),
+  sendPlayerRequest: vi.fn(() => Promise.resolve()),
+  writePlayerStatus: vi.fn(() => Promise.resolve()),
+  savePlayerConfig: vi.fn(() => Promise.resolve()),
+  subscribePlayerConfig: vi.fn(() => () => {}),
+  subscribeLivePlayer: vi.fn(() => () => {}),
   loadPreparation: vi.fn(),
   newConfigId: vi.fn(),
   savePreparation: vi.fn(() => Promise.resolve()),
