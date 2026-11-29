@@ -259,6 +259,7 @@ function Prepare({ eventId }: { eventId: string }) {
             onEdit={edit}
             onAnswerImage={changeAnswerImage}
             newId={(kind) => newConfigId(eventId, kind)}
+            player={load.saved.config?.player}
           />
           <SpotifySetup />
         </div>

@@ -11,8 +11,8 @@ import {
   subscribeServerTimeOffset,
 } from '../data'
 import { quizTiming } from '../live'
-import { getDeviceId, getPlaybackMode, isLoggedIn, pause, replaySong, songLabel, startSong, type StartResult } from '../spotify'
-import { isChoiceQuestion, optionOf, type Answer, type AnswerValue, type EventConfig, type Guest, type LiveState } from '../types'
+import { pause as pausePlayer, play, songLabel, status as playbackStatus, type PlayResult } from '../player'
+import { isChoiceQuestion, optionOf, type Answer, type AnswerValue, type EventConfig, type Guest, type LivePlayer, type LiveState } from '../types'
 import { Button, countryName, Flag } from '../ui'
 import {
   answerStats,
@@ -56,7 +56,7 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
   const [offset, setOffset] = useState(0)
   const [now, setNow] = useState(() => Date.now())
   const [showCorrect, setShowCorrect] = useState(false)
-  const [playback, setPlayback] = useState<StartResult | null>(null)
+  const [playback, setPlayback] = useState<PlayResult | null>(null)
   const closing = useRef<string | null>(null)
 
   useEffect(() => {
@@ -114,8 +114,15 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
     const action = control.primary
     if (action.kind === 'play') {
       const target = action.target
-      const ok = await save(() => playSong(eventId, target.cue.songId, target.qId))
-      if (ok) setPlayback(await startSong(target.cue))
+      // Spela låt: live/quiz och live/player/request i samma update(), sedan utför valt läge kommandot.
+      await save(async () => {
+        setPlayback(
+          await play(eventId, target.cue, {
+            config: config?.player,
+            write: (request) => playSong(eventId, target.cue.songId, target.qId, request),
+          }),
+        )
+      })
     } else if (action.kind === 'open') {
       const target = action.target
       await save(() => openQuestion(eventId, target.qId, target.cue.songId, target.durationMs))
@@ -133,13 +140,13 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
     } else {
       // Pausa: låten stannar, och quizet fortsätter med samma låt när admin trycker på Spela låt igen.
       const resume = control.primary.kind === 'wait' ? current : control.primary.target
-      await pauseSpotify()
+      await pausePlayer(eventId, config?.player, current.cue.songId).catch(() => {})
       await save(() => setQuizIdle(eventId, resume.qId))
     }
   }
 
   async function replay() {
-    if (current) setPlayback(await replaySong(current.cue))
+    if (current) setPlayback(await play(eventId, current.cue, { config: config?.player }).catch(() => null))
   }
 
   if (plan.length === 0) {
@@ -213,7 +220,7 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
           </>
         )}
 
-        <Playback current={current} state={state} playback={playback} onReplay={replay} />
+        <Playback current={current} state={state} playback={playback} player={live?.player} onReplay={replay} />
 
         <div className="quiz-panel__actions">
           {shownQuestion && isChoiceQuestion(current?.question) && (
@@ -280,17 +287,6 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
   )
 }
 
-/** Pausar Spotify om appen styr uppspelningen. Kastar aldrig: quizet går vidare ändå. */
-async function pauseSpotify() {
-  const deviceId = getDeviceId()
-  if (getPlaybackMode() !== 'spotify' || !isLoggedIn() || !deviceId) return
-  try {
-    await pause(deviceId)
-  } catch {
-    // Pausen är en bekvämlighet.
-  }
-}
-
 /** Resten av frågorna om samma låt, efter den som visas eller ska visas. */
 function upcoming(plan: readonly PlannedQuestion[], current: PlannedQuestion | null): PlannedQuestion[] {
   if (!current) return []
@@ -305,16 +301,23 @@ function isLastSong(plan: readonly PlannedQuestion[], current: PlannedQuestion |
 type PlaybackProps = {
   current: PlannedQuestion | null
   state: string
-  playback: StartResult | null
+  playback: PlayResult | null
+  /** live/player: Sonos-bryggans kvittens för kommandon som skickats dit. */
+  player: LivePlayer | undefined
   onReplay: () => void
 }
 
 /** Vad som spelar, eller vad admin ska starta i reservläget. */
-function Playback({ current, state, playback, onReplay }: PlaybackProps) {
+function Playback({ current, state, playback, player, onReplay }: PlaybackProps) {
   if (!current) return null
   const cue = current.cue
   const result = playback?.cue.songId === cue.songId ? playback : null
   const started = state !== 'idle'
+  // Sonos: kommandot är skickat; bryggan kvitterar i live/player/status.
+  const sentId = result?.kind === 'sent' ? result.requestId : null
+  const sonos = sentId ? playbackStatus(player) : null
+  const sonosError = sonos?.kind === 'done' && sonos.request.id === sentId && sonos.status.state === 'error' ? sonos.status.error : null
+  const sonosWaiting = sonos?.kind === 'waiting' && sonos.request.id === sentId
   return (
     <div className="quiz-playback">
       <div className="quiz-playback__text">
@@ -328,6 +331,19 @@ function Playback({ current, state, playback, onReplay }: PlaybackProps) {
             <strong>{result.instruction}</strong>
             {result.reason && <span className="muted">Spotify: {result.reason}</span>}
           </>
+        ) : sonosError ? (
+          <>
+            <strong>
+              <span className="muted">Sonos · </span>
+              {songLabel(cue)}
+            </strong>
+            <span className="muted">Sonos: {sonosError}</span>
+          </>
+        ) : sonosWaiting ? (
+          <strong>
+            <span className="muted">Skickat till Sonos · </span>
+            {songLabel(cue)}
+          </strong>
         ) : (
           <strong>
             <span className="muted">Spelar · </span>

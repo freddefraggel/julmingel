@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
-import { getDeviceId, getTrackInfo, isLoggedIn, parseTrackLink, pause, startSong, type SongCue } from '../spotify'
-import type { Choice } from '../types'
+import { pause as pausePlayer, play, type SongCue } from '../player'
+import { getTrackInfo, isLoggedIn, parseTrackLink } from '../spotify'
+import type { Choice, PlayerConfig } from '../types'
 import { Button, Card } from '../ui'
 import { CountryPicker } from './CountryPicker'
 import { GuestPreview } from './GuestPreview'
@@ -30,6 +31,8 @@ type Props = {
   /** Ny bild på ett bildsvar. Sparas direkt om frågan redan finns som bildfråga. */
   onAnswerImage: (qId: string, choice: Choice, imageId: string) => Promise<void>
   newId: (kind: 'songs' | 'questions') => string
+  /** Kvällens uppspelning (config/player), för Lyssna (#148). */
+  player?: PlayerConfig
 }
 
 type Preview =
@@ -37,7 +40,7 @@ type Preview =
   | { songId: string; kind: 'error'; message: string }
 
 /** Musikquizet på Förbered kvällen: låtar i spelordning och frågor per låt. Låten spelar vidare mellan frågorna. */
-export function QuizCard({ eventId, draft, assets, onEdit, onAnswerImage, newId }: Props) {
+export function QuizCard({ eventId, draft, assets, onEdit, onAnswerImage, newId, player }: Props) {
   const [songId, setSongId] = useState<string | null>(draft.songs[0]?.songId ?? null)
   const [qId, setQId] = useState<string | null>(draft.songs[0]?.questions[0]?.qId ?? null)
 
@@ -72,22 +75,25 @@ export function QuizCard({ eventId, draft, assets, onEdit, onAnswerImage, newId 
       artist: s.artist.trim() || undefined,
     }
     setPreview({ songId: s.songId, kind: 'starting' })
-    const result = await startSong(cue)
-    setPreview(
-      result.kind === 'played'
-        ? { songId: s.songId, kind: 'playing' }
-        : {
-            songId: s.songId,
-            kind: 'error',
-            message: result.reason ?? 'Reservläget är valt. Välj fliken Spotify i rutan Spotify nedan för att lyssna här.',
-          },
-    )
+    try {
+      const result = await play(eventId, cue, { config: player })
+      setPreview(
+        result.kind === 'manual'
+          ? {
+              songId: s.songId,
+              kind: 'error',
+              message: result.reason ?? 'Reservläget är valt. Välj Spotify eller Sonos under Uppspelning för att lyssna här.',
+            }
+          : { songId: s.songId, kind: 'playing' },
+      )
+    } catch {
+      setPreview({ songId: s.songId, kind: 'error', message: 'Kunde inte skicka kommandot. Kontrollera nätet.' })
+    }
   }
 
   async function stopListening() {
     setPreview(null)
-    const deviceId = getDeviceId()
-    if (deviceId) await pause(deviceId).catch(() => {})
+    await pausePlayer(eventId, player, undefined).catch(() => {})
   }
 
   /**

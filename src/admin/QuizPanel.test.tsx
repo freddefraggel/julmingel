@@ -6,6 +6,9 @@ import type { Answer, EventConfig, Guest, LiveState } from '../types'
 import { QuizPanel } from './QuizPanel'
 
 vi.mock('../data', () => ({
+  newPlayerRequestId: vi.fn(() => 'r1'),
+  sendPlayerRequest: vi.fn(() => Promise.resolve()),
+  writePlayerStatus: vi.fn(() => Promise.resolve()),
   openQuestion: vi.fn(),
   playSong: vi.fn(),
   closeQuestion: vi.fn(),
@@ -109,7 +112,7 @@ describe('Musikquizet hos admin: Spela låt, sedan Visa fråga', () => {
     expect(screen.queryByRole('list', { name: 'Svar' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Spela låt 1' }))
     await waitFor(() => expect(mockedSpotify.startSong).toHaveBeenCalled())
-    expect(mocked.playSong).toHaveBeenCalledWith('demo', 's1', 'q1')
+    expect(mocked.playSong).toHaveBeenCalledWith('demo', 's1', 'q1', expect.objectContaining({ id: 'r1', action: 'play', songId: 's1', startMs: 30_000 }))
     expect(mocked.openQuestion).not.toHaveBeenCalled()
     expect(mockedSpotify.startSong.mock.calls[0]![0]).toMatchObject({ songId: 's1', startMs: 30_000 })
   })
@@ -164,7 +167,7 @@ describe('Musikquizet hos admin: Spela låt, sedan Visa fråga', () => {
   it('closed på sista frågan till en låt: Spela låt 2', async () => {
     renderPanel({ stage: 'evening', quiz: { state: 'closed', songId: 's1', qId: 'q2', openedAt: 60_000, durationMs: 30_000 } })
     fireEvent.click(screen.getByRole('button', { name: 'Spela låt 2' }))
-    await waitFor(() => expect(mocked.playSong).toHaveBeenCalledWith('demo', 's2', 'q3'))
+    await waitFor(() => expect(mocked.playSong).toHaveBeenCalledWith('demo', 's2', 'q3', expect.objectContaining({ action: 'play', songId: 's2' })))
     expect(mockedSpotify.startSong.mock.calls[0]![0]).toMatchObject({ songId: 's2' })
   })
 
@@ -258,8 +261,9 @@ describe('Musikquizet hos admin: Spela låt, sedan Visa fråga', () => {
   it('Spela igen startar om låten från början', async () => {
     renderPanel(open('q2'))
     fireEvent.click(screen.getByRole('button', { name: 'Spela igen' }))
-    await waitFor(() => expect(mockedSpotify.replaySong).toHaveBeenCalled())
-    expect(mockedSpotify.replaySong.mock.calls[0]![0]).toMatchObject({ songId: 's1' })
+    await waitFor(() => expect(mockedSpotify.startSong).toHaveBeenCalled())
+    expect(mockedSpotify.startSong.mock.calls[0]![0]).toMatchObject({ songId: 's1' })
+    expect(mocked.sendPlayerRequest).toHaveBeenCalledWith('demo', expect.objectContaining({ action: 'play', songId: 's1' }))
     await waitFor(() => expect(document.querySelector('.quiz-playback__text')).toHaveTextContent('Spelar · Last Christmas – Wham!'))
   })
 })
@@ -322,5 +326,43 @@ describe('Årtalsfråga hos admin medan den är öppen', () => {
     expect(tile('Exakt rätt')).toHaveTextContent('Exakt rätt1 gäst')
     expect(tile('Får poäng (±2 år)')).toHaveTextContent('2 gäster')
     expect(tile('Snittgissning')).toHaveTextContent('1987')
+  })
+})
+
+describe('Musikquizet i Sonos-läget (#148)', () => {
+  const sonosConfig: EventConfig = { ...config, player: { mode: 'sonos', sonosRoom: 'Tv-rum', volume: 20 } }
+  const renderSonos = (live: LiveState) =>
+    render(<QuizPanel eventId="demo" config={sonosConfig} live={live} guests={guests} disabled={false} save={save} />)
+
+  it('Spela låt skriver live/quiz och kommandot i samma update, och Spotify rörs inte', async () => {
+    renderSonos({ stage: 'evening', quiz: { state: 'idle' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Spela låt 1' }))
+    await waitFor(() =>
+      expect(mocked.playSong).toHaveBeenCalledWith('demo', 's1', 'q1', expect.objectContaining({ id: 'r1', action: 'play', songId: 's1', startMs: 30_000 })),
+    )
+    expect(mockedSpotify.startSong).not.toHaveBeenCalled()
+  })
+
+  it('visar att kommandot väntar på Sonos, och bryggans fel när det kommer', async () => {
+    const { rerender } = renderSonos({ stage: 'evening', quiz: { state: 'idle' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Spela låt 1' }))
+    await waitFor(() => expect(mocked.playSong).toHaveBeenCalled())
+    const request = { id: 'r1', action: 'play' as const, songId: 's1', at: 1 }
+    const playing: LiveState = { stage: 'evening', quiz: { state: 'playing', songId: 's1', qId: 'q1' }, player: { request } }
+    rerender(<QuizPanel eventId="demo" config={sonosConfig} live={playing} guests={guests} disabled={false} save={save} />)
+    await waitFor(() => expect(document.querySelector('.quiz-playback__text')).toHaveTextContent('Skickat till Sonos · Last Christmas'))
+    const failed: LiveState = { ...playing, player: { request, status: { state: 'error', requestId: 'r1', error: 'Hittar inget Sonos-rum som heter Tv-rum.' } } }
+    rerender(<QuizPanel eventId="demo" config={sonosConfig} live={failed} guests={guests} disabled={false} save={save} />)
+    expect(document.querySelector('.quiz-playback__text')).toHaveTextContent('Sonos: Hittar inget Sonos-rum som heter Tv-rum.')
+    const ok: LiveState = { ...playing, player: { request, status: { state: 'playing', songId: 's1', requestId: 'r1' } } }
+    rerender(<QuizPanel eventId="demo" config={sonosConfig} live={ok} guests={guests} disabled={false} save={save} />)
+    expect(document.querySelector('.quiz-playback__text')).toHaveTextContent('Spelar · Last Christmas')
+  })
+
+  it('Pausa skickar pause till bryggan', async () => {
+    renderSonos({ stage: 'evening', quiz: { state: 'playing', songId: 's1', qId: 'q1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Pausa låten' }))
+    await waitFor(() => expect(mocked.sendPlayerRequest).toHaveBeenCalledWith('demo', { id: 'r1', action: 'pause', songId: 's1' }))
+    expect(mockedSpotify.pause).not.toHaveBeenCalled()
   })
 })

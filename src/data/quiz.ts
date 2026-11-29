@@ -1,14 +1,20 @@
 import { get, ref, serverTimestamp, set, update } from 'firebase/database'
-import type { Answer, AnsweredCount, AnswerValue, EventReveal, EventSecret, QuestionTiming } from '../types'
+import type { Answer, AnsweredCount, AnswerValue, EventReveal, EventSecret, PlayerRequest, QuestionTiming } from '../types'
+import { playerRequestValue } from './player'
 import { eventPath, subscribe, type OnError } from './db'
 import { firebase } from './firebase'
 
 /**
  * *Spela låt*: låten startar, men frågan visas inte och tiden går inte.
- * Reglerna tar inte emot svar i det här läget.
+ * Reglerna tar inte emot svar i det här läget. Med ett uppspelningskommando
+ * skrivs live/quiz och live/player/request i samma update(), så att de inte
+ * kan glida isär (#148).
  */
-export function playSong(eventId: string, songId: string, qId: string): Promise<void> {
-  return set(ref(firebase().db, eventPath(eventId, 'live', 'quiz')), { state: 'playing', songId, qId })
+export function playSong(eventId: string, songId: string, qId: string, request?: Omit<PlayerRequest, 'at'>): Promise<void> {
+  return update(ref(firebase().db, eventPath(eventId)), {
+    'live/quiz': { state: 'playing', songId, qId },
+    ...(request ? { 'live/player/request': playerRequestValue(request) } : {}),
+  })
 }
 
 /**

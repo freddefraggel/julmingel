@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getQuizTimes, showReview, subscribeAnswers, subscribeAssets, subscribeCorrect } from '../data'
-import { formatPosition, replaySong, REVIEW_PLAYBACK, songLabel, startSong, type StartResult } from '../spotify'
+import { formatPosition, play, REVIEW_PLAYBACK, songLabel, type PlayResult } from '../player'
 import { optionOf, type Answer, type AnswerValue, type EventConfig, type Guest, type LiveState, type QuestionTiming } from '../types'
 import { Button, countryName, Flag } from '../ui'
 import { answerStats, CHOICES, positionLabel, quizPlan, yearAnswerStats, type PlannedQuestion } from './quiz'
@@ -43,7 +43,7 @@ export function ReviewPanel({ eventId, config, live, guests, disabled, save }: P
   }, [eventId])
   const [answers, setAnswers] = useState<Record<string, Answer>>({})
   const [assets, setAssets] = useState<Record<string, string>>({})
-  const [playback, setPlayback] = useState<StartResult | null>(null)
+  const [playback, setPlayback] = useState<PlayResult | null>(null)
 
   useEffect(() => {
     const unsubscribers = [subscribeCorrect(eventId, setCorrect), subscribeAssets(eventId, setAssets)]
@@ -64,11 +64,12 @@ export function ReviewPanel({ eventId, config, live, guests, disabled, save }: P
     const ok = await save(() => showReview(eventId, target.qId, right, quizTimes[target.qId]))
     // En ny låt i rättningen börjar spela av sig själv, 30 sekunder in med en kort fade-in.
     // Nästa fråga på samma låt rör inte uppspelningen.
-    if (ok && target.cue.songId !== current?.cue.songId) setPlayback(await startSong(target.cue, REVIEW_PLAYBACK))
+    if (ok && target.cue.songId !== current?.cue.songId)
+      setPlayback(await play(eventId, target.cue, { config: config?.player, options: REVIEW_PLAYBACK }).catch(() => null))
   }
 
   async function replay() {
-    if (current) setPlayback(await replaySong(current.cue, REVIEW_PLAYBACK))
+    if (current) setPlayback(await play(eventId, current.cue, { config: config?.player, options: REVIEW_PLAYBACK }).catch(() => null))
   }
 
   if (plan.length === 0) return <p className="muted">Inga quizfrågor att gå igenom.</p>
