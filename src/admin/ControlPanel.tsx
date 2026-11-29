@@ -18,7 +18,7 @@ import { GuessPanel } from './GuessPanel'
 import { GuestList } from './GuestList'
 import { QuizPanel } from './QuizPanel'
 import { RevealPanel } from './RevealPanel'
-import { SpotifySetup } from './SpotifySetup'
+import { PlayerMenu } from './PlayerMenu'
 import { ReviewPanel } from './ReviewPanel'
 import { TastingPanel } from './TastingPanel'
 
@@ -134,6 +134,7 @@ export function ControlPanel({ eventId, eventName, onChangeEvent }: Props) {
           })}
         </div>
         <div className="admin-row">
+          <PlayerMenu eventId={eventId} config={config} live={live ?? null} />
           <span className="control__count">
             {guestCount === null ? 'Hämtar gäster…' : `${guestCount} ${guestCount === 1 ? 'gäst' : 'gäster'}`}
           </span>
@@ -171,7 +172,6 @@ export function ControlPanel({ eventId, eventName, onChangeEvent }: Props) {
             <section className="card control__column" aria-label="Musikquiz">
               <h2 className="control__column-title">Musikquiz</h2>
               <QuizPanel eventId={eventId} config={config} live={live} guests={guests} disabled={busy} save={save} />
-              <SpotifySetup compact returnHash="#/admin" />
             </section>
           </div>
           {joinCard}
