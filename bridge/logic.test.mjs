@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { decide, MAX_AGE_MS, parseEnv, sonosSpotifyMetadata, sonosSpotifyUri } from './logic.mjs'
+import { decide, fadeSteps, MAX_AGE_MS, parseEnv, sonosSpotifyMetadata, sonosSpotifyUri } from './logic.mjs'
 
 const now = 1_000_000
 const request = { id: 'r1', action: 'play', songId: 's1', startMs: 45_000, at: now - 1_000 }
@@ -56,5 +56,13 @@ describe('Spotify-låtar i Sonos', () => {
     const meta = sonosSpotifyMetadata('spotify:track:2FRnf9qhLbvw8fu4IBXx78', '9')
     expect(meta).toContain('00032020spotify%3atrack%3a2FRnf9qhLbvw8fu4IBXx78')
     expect(meta).toContain('SA_RINCON2311_X_#Svc2311-0-Token')
+  })
+})
+
+describe('fadeSteps: uppton på ungefär 1 s', () => {
+  it('fem steg upp till målvolymen', () => {
+    expect(fadeSteps(20)).toEqual([4, 8, 12, 16, 20])
+    expect(fadeSteps(0)).toEqual([0, 0, 0, 0, 0])
+    expect(fadeSteps(150)).toEqual([20, 40, 60, 80, 100])
   })
 })

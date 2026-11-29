@@ -33,6 +33,12 @@ export function parseEnv(text) {
   return env
 }
 
+/** Volymstegen i en uppton på ungefär 1 s (5 steg à 200 ms), till och med målvolymen. */
+export function fadeSteps(volume, steps = 5) {
+  const target = Math.max(0, Math.min(100, Math.round(volume)))
+  return Array.from({ length: steps }, (_, i) => Math.round((target * (i + 1)) / steps))
+}
+
 /** Sonos vill ha Spotify-låtar som x-sonos-spotify:spotify%3atrack%3a<id>?sid=…&flags=8224&sn=… (se #144). */
 export function sonosSpotifyUri(spotifyUri, sid, sn) {
   const id = /^spotify:track:([A-Za-z0-9]{22})$/.exec(spotifyUri ?? '')?.[1]
