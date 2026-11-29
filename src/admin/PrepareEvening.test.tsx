@@ -15,6 +15,9 @@ vi.mock('../spotify', async (importOriginal) => ({
 }))
 
 vi.mock('../data', () => ({
+  savePlayerConfig: vi.fn(() => Promise.resolve()),
+  subscribePlayerConfig: vi.fn(() => () => {}),
+  subscribeLivePlayer: vi.fn(() => () => {}),
   newPlayerRequestId: vi.fn(() => 'r1'),
   sendPlayerRequest: vi.fn(() => Promise.resolve()),
   writePlayerStatus: vi.fn(() => Promise.resolve()),
@@ -624,12 +627,15 @@ describe('Låtinfo från Spotify-länken', () => {
   })
 })
 
-describe('Spotify', () => {
-  it('ber om inloggning och kan byta till reservläget', async () => {
+describe('Uppspelning', () => {
+  it('visar kortet Uppspelning med tre val, och ett val sparas direkt i config/player', async () => {
     await open()
-    expect(screen.getByRole('button', { name: 'Logga in med Spotify' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('tab', { name: 'Reservläge' }))
-    expect(screen.getByText(/Reservläge: du startar låtarna själv/)).toBeInTheDocument()
-    expect(localStorage.getItem('spotify.mode')).toBe('manual')
+    const card = screen.getByRole('heading', { name: 'Uppspelning' }).closest('.card') as HTMLElement
+    const modes = within(card).getByRole('radiogroup', { name: 'Spela via' })
+    // Inget val sparat: enhetens val gäller, alltså Spotify, som före #148.
+    expect(within(modes).getByRole('radio', { name: /Spotify/ })).toHaveAttribute('aria-checked', 'true')
+    expect(within(card).getByRole('button', { name: 'Logga in med Spotify' })).toBeInTheDocument()
+    fireEvent.click(within(modes).getByRole('radio', { name: /Manuellt/ }))
+    await waitFor(() => expect(mocked.savePlayerConfig).toHaveBeenCalledWith('demo', { mode: 'manual' }))
   })
 })

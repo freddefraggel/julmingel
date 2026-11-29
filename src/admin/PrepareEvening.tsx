@@ -8,16 +8,18 @@ import {
   setAnswerImage,
   setGloggImage,
   subscribeAssets,
+  subscribePlayerConfig,
   touchEventIndex,
 } from '../data'
-import type { Choice, GuestClass, Stage } from '../types'
+import { songCues } from '../player'
+import type { Choice, GuestClass, PlayerConfig, Stage } from '../types'
 import { Button, Card, Tabs } from '../ui'
 import { readAdminEventId } from './adminEvent'
 import { ImageField } from './ImageField'
 import { QuizCard } from './QuizCard'
 import { ResetCard } from './ResetCard'
 import { RowActions } from './RowActions'
-import { SpotifySetup } from './SpotifySetup'
+import { PlayerCard } from './PlayerCard'
 import {
   CLASS_LABEL,
   CLASSES,
@@ -86,6 +88,9 @@ function Prepare({ eventId }: { eventId: string }) {
   }, [eventId, attempt])
 
   useEffect(() => subscribeAssets(eventId, setAssets), [eventId])
+  // Kvällens uppspelning, så att Lyssna följer kortet Uppspelning direkt (#149).
+  const [playerConfig, setPlayerConfig] = useState<PlayerConfig>({})
+  useEffect(() => subscribePlayerConfig(eventId, setPlayerConfig), [eventId])
 
   const dirty =
     load.kind === 'ready' && draft !== null && JSON.stringify(toPayload(draft)) !== JSON.stringify(toPayload(load.baseline))
@@ -259,9 +264,9 @@ function Prepare({ eventId }: { eventId: string }) {
             onEdit={edit}
             onAnswerImage={changeAnswerImage}
             newId={(kind) => newConfigId(eventId, kind)}
-            player={load.saved.config?.player}
+            player={playerConfig}
           />
-          <SpotifySetup />
+          <PlayerCard eventId={eventId} testCue={songCues(load.saved.config?.songs)[0] ?? null} />
         </div>
       </div>
     </main>

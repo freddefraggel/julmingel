@@ -4,6 +4,15 @@ import { sonosSpotifyMetadata, sonosSpotifyUri, fadeSteps } from './logic.mjs'
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
+/** Väntar tills enheten spelar, högst 8 s. */
+async function waitForPlaying(device, message) {
+  const start = Date.now()
+  while ((await device.getCurrentState()) !== 'playing') {
+    if (Date.now() - start > 8000) throw new Error(message)
+    await sleep(150)
+  }
+}
+
 /**
  * Styr kvällens Sonos-rum. Varje rum styrs via sin gruppkoordinator, så att
  * en grupperad högtalare spelar med resten av gruppen.
@@ -85,12 +94,12 @@ export function createSonos({ host, sid, sn, log = () => {} }) {
       }
       await device.selectQueue()
       await device.play()
-      const start = Date.now()
-      while ((await device.getCurrentState()) !== 'playing') {
-        if (Date.now() - start > 8000) throw new Error('Sonos började aldrig spela låten.')
-        await sleep(150)
+      await waitForPlaying(device, 'Sonos började aldrig spela låten.')
+      if (startMs > 0) {
+        await device.seek(Math.round(startMs / 1000))
+        // Efter hoppet säger Sonos en stund att den byter läge; tona upp först när den spelar igen.
+        await waitForPlaying(device, 'Sonos spelade inte vidare efter hoppet.')
       }
-      if (startMs > 0) await device.seek(Math.round(startMs / 1000))
       for (const level of fadeSteps(volume)) {
         await device.setVolume(level)
         await sleep(200)
