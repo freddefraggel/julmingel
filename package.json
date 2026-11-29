@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "concurrently --kill-others-on-fail -n firebase,vite,seed -c yellow,cyan,green \"npm:emulators\" \"npm:dev:web\" \"npm:seed\"",
     "dev:web": "vite",
+    "dev:lan": "concurrently --kill-others-on-fail -n firebase,vite,seed,lan -c yellow,cyan,green,magenta \"npm:emulators:lan\" \"vite --host 0.0.0.0\" \"npm run seed && npm run seed:test\" \"node scripts/lan-info.mjs\"",
     "emulators": "firebase emulators:start --project demo-glogg-mingel",
+    "emulators:lan": "firebase emulators:start --project demo-glogg-mingel --config firebase.lan.json",
     "seed": "node scripts/seed-emulator.mjs",
     "seed:test": "node scripts/seed-test.mjs",
     "build": "tsc -b && vite build",
