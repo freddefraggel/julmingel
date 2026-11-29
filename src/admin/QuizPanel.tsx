@@ -256,7 +256,7 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
             )}
           </ol>
           {upcoming(plan, current).length === 0 && !isLastSong(plan, current) && (
-            <p className="muted">Sista frågan om den här låten.</p>
+            <p className="muted">Inga fler frågor om den här låten. Nästa fråga kommer med en ny låt.</p>
           )}
         </section>
         {shownQuestion && (
