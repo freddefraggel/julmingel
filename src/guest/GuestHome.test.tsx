@@ -12,6 +12,8 @@ vi.mock('../data', () => ({
   subscribeOwnGuest: vi.fn(),
   subscribeOwnRatings: vi.fn(),
   subscribeNotes: vi.fn(() => () => {}),
+  subscribeOwnGuess: vi.fn(() => () => {}),
+  saveGuess: vi.fn(() => Promise.resolve()),
   saveNote: vi.fn(() => Promise.resolve()),
   getAssets: vi.fn(),
   subscribeServerTimeOffset: vi.fn(() => () => {}),

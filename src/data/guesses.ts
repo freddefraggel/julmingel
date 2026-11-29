@@ -14,8 +14,9 @@ export function subscribeOwnGuess(
 }
 
 /**
- * Sparar gästens gissning, nummer → gId. Reglerna godkänner det bara i fasen
- * `guess` och bara så länge gissningen inte är låst.
+ * Sparar gästens gissning, nummer → gId. Reglerna godkänner det medan
+ * provningen i gästens klass är öppen eller i gissningssteget (#99), och bara så
+ * länge gissningen inte är låst. Att låsa går bara i gissningssteget.
  */
 export function saveGuess(eventId: string, uid: string, guess: Guess): Promise<void> {
   return set(ref(firebase().db, eventPath(eventId, 'guesses', uid)), guess)

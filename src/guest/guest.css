@@ -1802,3 +1802,50 @@ button.guess-row {
 .guess-sheet__note {
   margin-top: 4px;
 }
+
+/* Gissa glöggen sist i Ranka glögg (#99) */
+.rate-guess {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--color-border);
+}
+
+.rate-guess__head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rate-guess__head h2 {
+  font-size: 22px;
+}
+
+.rate-guess__head span {
+  font-size: 14px;
+}
+
+.rate-guess__unsure {
+  align-self: center;
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.rate-guess__unsure[aria-pressed='true'] {
+  border-color: var(--color-text-subtle);
+  color: var(--color-text);
+}
+
+.rate-guess__mine {
+  font-weight: 700;
+}

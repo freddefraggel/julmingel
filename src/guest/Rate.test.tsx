@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as data from '../data'
 import type { Criterion, EventConfig, Guest, GuestRatings, LiveState } from '../types'
@@ -13,6 +13,8 @@ vi.mock('../data', () => ({
   subscribeOwnGuest: vi.fn(),
   subscribeOwnRatings: vi.fn(),
   subscribeNotes: vi.fn(() => () => {}),
+  subscribeOwnGuess: vi.fn(() => () => {}),
+  saveGuess: vi.fn(() => Promise.resolve()),
   saveNote: vi.fn(() => Promise.resolve()),
   getAssets: vi.fn(),
   subscribeReveal: vi.fn(() => () => {}),
@@ -100,6 +102,55 @@ describe('Ranka glögg', () => {
     const { onBack } = renderRate()
     fireEvent.click(screen.getByRole('button', { name: 'Tillbaka' }))
     expect(onBack).toHaveBeenCalled()
+  })
+})
+
+describe('Gissa glöggen i Ranka glögg', () => {
+  const gloggs = [
+    { gId: 'ga', class: 'vanlig' as const, name: 'Röd', description: '' },
+    { gId: 'gb', class: 'vanlig' as const, name: 'Vit', description: '' },
+    { gId: 'gc', class: 'vanlig' as const, name: 'Portvin', description: '' },
+  ]
+  const region = () => screen.getByRole('region', { name: 'Vilken glögg tror du det är?' })
+
+  beforeEach(() => {
+    mocked.saveGuess.mockResolvedValue()
+  })
+
+  it('ett tryck sparar gissningen på numret som rankas, olåst', async () => {
+    renderRate({ gloggs, guess: null })
+    fireEvent.click(within(region()).getByRole('button', { name: 'Vit' }))
+    await waitFor(() => expect(mocked.saveGuess).toHaveBeenCalledWith('demo', 'u1', { map: { '2': 'gb' }, locked: false }))
+  })
+
+  it('en glögg som är gissad på ett annat nummer visas så, och flyttas hit om den väljs', async () => {
+    renderRate({ gloggs, guess: { map: { '3': 'gb' }, locked: false } })
+    const vit = within(region()).getByRole('button', { name: 'Vit, vald till nummer 3' })
+    fireEvent.click(vit)
+    await waitFor(() => expect(mocked.saveGuess).toHaveBeenCalledWith('demo', 'u1', { map: { '2': 'gb' }, locked: false }))
+  })
+
+  it('Vet inte tar bort gissningen på numret', async () => {
+    renderRate({ gloggs, guess: { map: { '2': 'ga', '1': 'gc' }, locked: false } })
+    expect(within(region()).getByRole('button', { name: 'Röd' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(region()).getByRole('button', { name: 'Vet inte' }))
+    await waitFor(() => expect(mocked.saveGuess).toHaveBeenCalledWith('demo', 'u1', { map: { '1': 'gc' }, locked: false }))
+  })
+
+  it('stängd provning eller låst gissning: gissningen syns men går inte att ändra', () => {
+    const { rerender } = renderRate({ gloggs, guess: { map: { '2': 'ga' }, locked: false }, open: false })
+    expect(region()).toHaveTextContent('Din gissning: Röd')
+    expect(within(region()).queryByRole('button')).not.toBeInTheDocument()
+    rerender(<Rate eventId="demo" uid="u1" count={4} criteria={criteria} ratings={{}} serving={2} gloggs={gloggs} guess={{ map: {}, locked: true }} onBack={() => {}} />)
+    expect(region()).toHaveTextContent('Dina gissningar är låsta.')
+    expect(region()).toHaveTextContent('Ingen gissning på det här numret.')
+  })
+
+  it('säger till när gissningen inte kan sparas', async () => {
+    mocked.saveGuess.mockRejectedValue(new Error('PERMISSION_DENIED'))
+    renderRate({ gloggs, guess: null })
+    fireEvent.click(within(region()).getByRole('button', { name: 'Röd' }))
+    expect(await within(region()).findByRole('alert')).toHaveTextContent('Kunde inte spara gissningen')
   })
 })
 
