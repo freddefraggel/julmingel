@@ -4,6 +4,10 @@
       ".read": false,
       ".write": false
     },
+    "bridges": {
+      ".read": false,
+      ".write": false
+    },
     "eventIndex": {
       ".read": "root.child('admins/' + auth.uid).exists()",
       ".write": "root.child('admins/' + auth.uid).exists()",
@@ -26,6 +30,18 @@
           },
           "name": {
             ".read": "auth != null"
+          },
+          "songs": {
+            ".read": "root.child('bridges/' + auth.uid).exists()"
+          },
+          "player": {
+            ".read": "root.child('bridges/' + auth.uid).exists()",
+            "mode": {
+              ".validate": "newData.val() === 'sonos' || newData.val() === 'spotify' || newData.val() === 'manual'"
+            },
+            "volume": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+            }
           }
         },
         "assets": {
@@ -67,6 +83,24 @@
             ".validate": "newData.hasChild('state') && (newData.child('state').val() !== 'open' || (newData.hasChildren(['qId', 'openedAt', 'durationMs']) && newData.child('openedAt').val() === newData.parent().parent().child('secret/quizTimes/' + newData.child('qId').val() + '/openedAt').val() && newData.child('durationMs').val() === newData.parent().parent().child('secret/quizTimes/' + newData.child('qId').val() + '/durationMs').val()))",
             "state": {
               ".validate": "newData.val() === 'idle' || newData.val() === 'playing' || newData.val() === 'open' || newData.val() === 'closed'"
+            }
+          },
+          "player": {
+            ".read": "root.child('bridges/' + auth.uid).exists()",
+            "request": {
+              ".validate": "newData.hasChildren(['id', 'action', 'at'])",
+              "action": {
+                ".validate": "newData.val() === 'play' || newData.val() === 'pause' || newData.val() === 'stop'"
+              }
+            },
+            "bridge": {
+              ".write": "root.child('bridges/' + auth.uid).exists()"
+            },
+            "status": {
+              ".write": "root.child('bridges/' + auth.uid).exists()",
+              "state": {
+                ".validate": "newData.val() === 'playing' || newData.val() === 'paused' || newData.val() === 'stopped' || newData.val() === 'error'"
+              }
             }
           },
           "wrapup": {

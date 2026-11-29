@@ -56,4 +56,4 @@ Flera Claude-sessioner kan jobba samtidigt, en per issue, var och en i en egen w
 
 ## Kräver Fredrik (kan inte göras från koden)
 
-Spotify-appen på developer.spotify.com (Premium), Firebase-projektet `glogg-mingel` och admin-`uid` under `/admins`, Pages-källan "GitHub Actions" i repots inställningar, samt repo-variablerna `FIREBASE_*` med webbkonfigurationen.
+Spotify-appen på developer.spotify.com (Premium), Firebase-projektet `glogg-mingel` och admin-`uid` under `/admins`, Sonos-bryggans Email/Password-konto med dess `uid` under `/bridges` (Authentication → Add user, sedan `/bridges/{uid}: true` i databasen), Pages-källan "GitHub Actions" i repots inställningar, samt repo-variablerna `FIREBASE_*` med webbkonfigurationen.

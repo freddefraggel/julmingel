@@ -784,3 +784,80 @@ describe('kvällar', () => {
     await assertFails(update(ref(db('anna')), changes))
   })
 })
+
+describe('Sonos-bryggan och uppspelningen (#145)', () => {
+  const request = { id: 'r1', action: 'play', songId: 's1', startMs: 45_000, at: 1 }
+
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      update(ref(ctx.database(), '/'), {
+        'bridges/brygga': true,
+        [`${E}/config/songs`]: { s1: { order: 1, spotifyUri: 'spotify:track:2FRnf9qhLbvw8fu4IBXx78', startMs: 45_000, secondsPerQuestion: 20 } },
+        [`${E}/config/player`]: { mode: 'sonos', sonosRoom: 'Tv-rum', volume: 20 },
+        [`${E}/live/player/request`]: request,
+        [`${E}/answers/q1/anna`]: { choice: 'A', at: 1 },
+      }),
+    )
+  })
+
+  it('bryggan läser config/songs, config/player och live/player', async () => {
+    await assertSucceeds(get(ref(db('brygga'), `${E}/config/songs`)))
+    await assertSucceeds(get(ref(db('brygga'), `${E}/config/player`)))
+    await assertSucceeds(get(ref(db('brygga'), `${E}/live/player`)))
+  })
+
+  it('bryggan nekas läsa secret/, answers/, guests/ och resten av kvällen', async () => {
+    await assertFails(get(ref(db('brygga'), `${E}/secret`)))
+    await assertFails(get(ref(db('brygga'), `${E}/answers`)))
+    await assertFails(get(ref(db('brygga'), `${E}/guests`)))
+    await assertFails(get(ref(db('brygga'), `${E}/config/questions`)))
+    await assertFails(get(ref(db('brygga'), `${E}/live/quiz`)))
+    await assertFails(get(ref(db('brygga'), E)))
+  })
+
+  it('bryggan skriver live/player/bridge och live/player/status', async () => {
+    await assertSucceeds(set(ref(db('brygga'), `${E}/live/player/bridge`), { online: true, rooms: ['Tv-rum', 'Kök'], lastSeen: serverTimestamp() }))
+    await assertSucceeds(update(ref(db('brygga'), `${E}/live/player/bridge`), { online: false }))
+    await assertSucceeds(set(ref(db('brygga'), `${E}/live/player/status`), { state: 'playing', songId: 's1', requestId: 'r1' }))
+    await assertSucceeds(set(ref(db('brygga'), `${E}/live/player/status`), { state: 'error', requestId: 'r1', error: 'Hittar inget rum som heter Tv-rum.' }))
+    await assertFails(set(ref(db('brygga'), `${E}/live/player/status`), { state: 'dansar', requestId: 'r1' }))
+  })
+
+  it('bryggan nekas skriva live/player/request, live/quiz och config/player', async () => {
+    await assertFails(set(ref(db('brygga'), `${E}/live/player/request`), { ...request, id: 'r2' }))
+    await assertFails(set(ref(db('brygga'), `${E}/live/quiz`), { state: 'idle' }))
+    await assertFails(set(ref(db('brygga'), `${E}/config/player/mode`), 'spotify'))
+  })
+
+  it('en gäst nekas skriva live/player, men läser den som resten av live/', async () => {
+    await assertFails(set(ref(db('anna'), `${E}/live/player/request`), { ...request, id: 'r3' }))
+    await assertFails(set(ref(db('anna'), `${E}/live/player/status`), { state: 'paused', requestId: 'r1' }))
+    await assertFails(set(ref(db('anna'), `${E}/live/player/bridge`), { online: false }))
+    await assertSucceeds(get(ref(db('anna'), `${E}/live/player`)))
+  })
+
+  it('admin skriver hela live/player och config/player, och Spela låt i samma update som live/quiz', async () => {
+    await assertSucceeds(set(ref(db('admin'), `${E}/config/player`), { mode: 'spotify', spotifyDeviceId: 'd1', spotifyDeviceName: 'MacBook', volume: 30 }))
+    await assertSucceeds(
+      update(ref(db('admin'), E), {
+        'live/quiz': { state: 'playing', songId: 's1', qId: 'q1' },
+        'live/player/request': { id: 'r4', action: 'play', songId: 's1', startMs: 45_000, at: serverTimestamp() },
+      }),
+    )
+    await assertSucceeds(set(ref(db('admin'), `${E}/live/player/status`), { state: 'playing', songId: 's1', requestId: 'r4' }))
+    await assertSucceeds(set(ref(db('admin'), `${E}/live/player/bridge`), { online: false }))
+  })
+
+  it('ogiltiga värden nekas även för admin', async () => {
+    await assertFails(set(ref(db('admin'), `${E}/config/player/mode`), 'kassett'))
+    await assertFails(set(ref(db('admin'), `${E}/config/player/volume`), 120))
+    await assertFails(set(ref(db('admin'), `${E}/live/player/request`), { id: 'r5', action: 'spola', at: 1 }))
+    await assertFails(set(ref(db('admin'), `${E}/live/player/request`), { action: 'play', at: 1 }))
+  })
+
+  it('/bridges går varken att läsa eller skriva, inte ens för admin', async () => {
+    await assertFails(get(ref(db('admin'), 'bridges')))
+    await assertFails(set(ref(db('admin'), 'bridges/ny'), true))
+    await assertFails(get(ref(db('brygga'), 'bridges/brygga')))
+  })
+})
