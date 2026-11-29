@@ -152,7 +152,7 @@
         "guesses": {
           "$uid": {
             ".read": "auth.uid === $uid",
-            ".write": "auth.uid === $uid && root.child('events/' + $e + '/guests/' + $uid).exists() && root.child('events/' + $e + '/live/wrapup/step').val() === 'guess' && data.child('locked').val() !== true",
+            ".write": "auth.uid === $uid && root.child('events/' + $e + '/guests/' + $uid).exists() && data.child('locked').val() !== true && (root.child('events/' + $e + '/live/wrapup/step').val() === 'guess' || root.child('events/' + $e + '/live/tasting/' + root.child('events/' + $e + '/guests/' + $uid + '/class').val() + '/open').val() === true)",
             ".validate": "newData.hasChildren(['locked'])",
             "map": {
               "$number": {
@@ -160,7 +160,7 @@
               }
             },
             "locked": {
-              ".validate": "newData.isBoolean()"
+              ".validate": "newData.isBoolean() && (newData.val() === false || root.child('events/' + $e + '/live/wrapup/step').val() === 'guess')"
             },
             "$other": {
               ".validate": false

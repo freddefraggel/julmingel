@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { getAssets, subscribeConfig, subscribeLive, subscribeNotes, subscribeOwnGuest, subscribeOwnRatings } from '../data'
-import type { EventConfig, Guest, GuestNotes, GuestRatings, LiveState } from '../types'
+import { getAssets, subscribeConfig, subscribeLive, subscribeNotes, subscribeOwnGuess, subscribeOwnGuest, subscribeOwnRatings } from '../data'
+import type { EventConfig, Guess as GuessData, Guest, GuestNotes, GuestRatings, LiveState } from '../types'
 import { useWakeLock } from '../ui'
 import { GuestAssets } from './assets'
 import { GuestHome, type HomeTarget } from './GuestHome'
-import { Gloggs } from './Gloggs'
+import { Gloggs, gloggsInSecretOrder } from './Gloggs'
 import { Guess } from './Guess'
 import { HomeAfter } from './HomeAfter'
 import { Leaderboard } from './Leaderboard'
@@ -36,6 +36,7 @@ export function GuestLive({ eventId, uid, guest: initialGuest }: Props) {
   const [guest, setGuest] = useState<Guest | null>(initialGuest)
   const [ratings, setRatings] = useState<GuestRatings>({})
   const [notes, setNotes] = useState<GuestNotes>({})
+  const [guess, setGuess] = useState<GuessData | null>(null)
   const [assets, setAssets] = useState<Record<string, string>>({})
   const [lost, setLost] = useState(false)
   const [view, setView] = useState<'home' | 'topplista' | HomeTarget>('home')
@@ -50,6 +51,7 @@ export function GuestLive({ eventId, uid, guest: initialGuest }: Props) {
       subscribeOwnGuest(eventId, uid, setGuest, onError),
       subscribeOwnRatings(eventId, uid, setRatings, onError),
       subscribeNotes(eventId, uid, setNotes, onError),
+      subscribeOwnGuess(eventId, uid, setGuess, onError),
     ]
     return () => unsubscribers.forEach((unsubscribe) => unsubscribe())
   }, [eventId, uid])
@@ -136,6 +138,8 @@ export function GuestLive({ eventId, uid, guest: initialGuest }: Props) {
           criteria={config?.criteria}
           ratings={ratings}
           notes={notes}
+          gloggs={gloggsInSecretOrder(config?.gloggs, guest.class)}
+          guess={guess}
           serving={serving}
           open={tastingOpen}
           onBack={() => setView('home')}

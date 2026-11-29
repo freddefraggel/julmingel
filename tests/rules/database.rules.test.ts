@@ -262,6 +262,26 @@ describe('betyg och gissningar', () => {
     await assertFails(set(ref(db('anna'), `${E}/guesses/bertil`), { map: { 1: 'g1' }, locked: false }))
   })
 
+  it('gissningar sparas olåsta medan provningen i gästens klass är öppen (#99), men inte låsta', async () => {
+    const guesses = ref(db('anna'), `${E}/guesses/anna`)
+    await setLive({ stage: 'evening', tasting: { vanlig: { open: true, serving: 1, next: null } } })
+    await assertSucceeds(set(guesses, { map: { 1: 'g1' }, locked: false }))
+    await assertSucceeds(set(guesses, { locked: false }))
+    await assertFails(set(guesses, { map: { 1: 'g1' }, locked: true }))
+    await assertFails(set(guesses, { map: { 1: 'finns-inte' }, locked: false }))
+  })
+
+  it('gissning nekas när provningen bara är öppen i den andra klassen', async () => {
+    await setLive({ stage: 'evening', tasting: { vanlig: { open: false, serving: 1, next: null }, alkfri: { open: true, serving: 1, next: null } } })
+    await assertFails(set(ref(db('anna'), `${E}/guesses/anna`), { map: { 1: 'g1' }, locked: false }))
+  })
+
+  it('en låst gissning går inte att ändra under provningen heller', async () => {
+    await env.withSecurityRulesDisabled((ctx) => set(ref(ctx.database(), `${E}/guesses/anna`), { map: { 1: 'g1' }, locked: true }))
+    await setLive({ stage: 'evening', tasting: { vanlig: { open: true, serving: 1, next: null } } })
+    await assertFails(set(ref(db('anna'), `${E}/guesses/anna`), { map: { 1: 'g1' }, locked: false }))
+  })
+
   it('admin avslöjar glöggordningen i reveal/numbers, gäster läser men skriver inte', async () => {
     await assertSucceeds(set(ref(db('admin'), `${E}/reveal/numbers`), { vanlig: { 1: 'g1' } }))
     await assertSucceeds(get(ref(db('anna'), `${E}/reveal/numbers`)))
@@ -316,7 +336,7 @@ describe('anteckningar', () => {
 
   it('admin tar bort anteckningarna vid klassbyte och när en gäst tas bort', async () => {
     await env.withSecurityRulesDisabled((ctx) => set(ref(ctx.database(), `${E}/notes/anna`), { 1: 'kanel' }))
-    await assertSucceeds(update(ref(db('admin'), E), { 'guests/anna/class': 'alkfri', 'ratings/anna': null, 'notes/anna': null }))
+    await assertSucceeds(update(ref(db('admin'), E), { 'guests/anna/class': 'alkfri', 'ratings/anna': null, 'notes/anna': null, 'guesses/anna': null }))
     await assertSucceeds(update(ref(db('admin'), E), { 'guests/anna': null, 'ratings/anna': null, 'notes/anna': null, 'guesses/anna': null }))
   })
 })

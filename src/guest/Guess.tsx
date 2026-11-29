@@ -233,7 +233,8 @@ function GuessThumb({ imageId, visible }: { imageId?: string; visible: boolean }
 
 type OptionProps = { name: string; imageId?: string; mine: boolean; takenBy?: string; onPick: () => void }
 
-function GuessOption({ name, imageId, mine, takenBy, onPick }: OptionProps) {
+/** En glögg att gissa på, med bild och namn. Används i gissningsarket och sist i Ranka glögg. */
+export function GuessOption({ name, imageId, mine, takenBy, onPick }: OptionProps) {
   const src = useAsset(imageId)
   return (
     <button

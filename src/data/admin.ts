@@ -54,14 +54,15 @@ export function setJoinOpen(eventId: string, open: boolean): Promise<void> {
 }
 
 /**
- * Byter gästens klass. Betygen och anteckningarna gäller numren i den gamla
- * klassen och räknas inte i den nya, så de tas bort i samma skrivning.
+ * Byter gästens klass. Betygen, anteckningarna och gissningarna gäller numren
+ * i den gamla klassen och räknas inte i den nya, så de tas bort i samma skrivning.
  */
 export function changeGuestClass(eventId: string, uid: string, guestClass: GuestClass): Promise<void> {
   return update(ref(firebase().db, eventPath(eventId)), {
     [`guests/${uid}/class`]: guestClass,
     [`ratings/${uid}`]: null,
     [`notes/${uid}`]: null,
+    [`guesses/${uid}`]: null,
   })
 }
 

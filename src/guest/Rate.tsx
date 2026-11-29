@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { saveNote, saveRatings } from '../data'
-import { NOTE_MAX_LENGTH, type Criterion, type GuestNotes, type GuestRatings, type Rating } from '../types'
+import { NOTE_MAX_LENGTH, type Criterion, type Glogg, type Guess, type GuestNotes, type GuestRatings, type Rating } from '../types'
 import { Garland } from '../ui'
 import { BackButton } from './BackButton'
+import { RateGuess } from './RateGuess'
 
 type Props = {
   eventId: string
@@ -14,6 +15,10 @@ type Props = {
   ratings: GuestRatings
   /** Gästens sparade anteckningar. */
   notes?: GuestNotes
+  /** Glöggerna i gästens klass, att gissa på sist på sidan (#99). */
+  gloggs?: (Glogg & { gId: string })[]
+  /** Gästens sparade gissning, eller null. */
+  guess?: Guess | null
   /** Numret som serveras nu (`live/tasting/{class}/serving`), eller null. */
   serving: number | null
   /** Rankningen är öppen i gästens klass. Stängd: betygen syns men går inte att ändra. */
@@ -33,7 +38,7 @@ const NOTE_COUNTER_FROM = 400
  * 3. Ranka glögg: välj nummer och 1–5 per kriterium. Varje tryck sparas direkt,
  * med en diskret bekräftelse. Följer numret som serveras, men gästen kan gå tillbaka.
  */
-export function Rate({ eventId, uid, count, criteria, ratings, notes = {}, serving, open = true, onBack }: Props) {
+export function Rate({ eventId, uid, count, criteria, ratings, notes = {}, gloggs = [], guess = null, serving, open = true, onBack }: Props) {
   const [current, setCurrent] = useState<number>(() => clamp(serving ?? 1, count))
   // Tryck som är på väg till databasen, per nummer, så att knappen visar valet direkt.
   const [pending, setPending] = useState<Record<number, Record<string, Rating>>>({})
@@ -215,6 +220,8 @@ export function Rate({ eventId, uid, count, criteria, ratings, notes = {}, servi
           )}
         </div>
       )}
+
+      <RateGuess eventId={eventId} uid={uid} number={current} gloggs={gloggs} guess={guess} open={open} />
 
       <div className="rate__spacer" />
 
