@@ -1,23 +1,58 @@
 // Sonos över det lokala nätet med paketet `sonos` (npm, MIT).
-import { AsyncDeviceDiscovery, Sonos } from 'sonos'
+import { DeviceDiscovery, Sonos } from 'sonos'
+import { sonosSpotifyMetadata, sonosSpotifyUri, fadeSteps } from './logic.mjs'
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
  * Styr kvällens Sonos-rum. Varje rum styrs via sin gruppkoordinator, så att
  * en grupperad högtalare spelar med resten av gruppen.
  */
 export function createSonos({ host, sid, sn, log = () => {} }) {
-  /** Alla grupper, med rumsnamn och koordinator. */
-  async function groups() {
-    const any = host ? new Sonos(host) : await new AsyncDeviceDiscovery().discover({ timeout: 5000 })
-    const all = await any.getAllGroups()
-    return all.map((g) => ({ name: g.Name, coordinator: g.CoordinatorDevice() }))
+  /** Alla Sonos-enheter som svarar på nätet inom några sekunder. */
+  function discover(timeout = 3000) {
+    return new Promise((resolve, reject) => {
+      const found = []
+      const search = DeviceDiscovery({ timeout }, (device) => found.push(device))
+      search.on('timeout', () => resolve(found))
+      search.on('error', reject)
+    })
   }
+
+  /**
+   * Alla grupper, med rumsnamn och koordinator. Varje enhet tillfrågas, eftersom
+   * en enhet bara känner till grupperna i sitt eget Sonos-system: den som svarar
+   * först kan höra till ett annat system (#147). Grupperna slås ihop på id.
+   */
+  async function fetchGroups() {
+    const devices = host ? [new Sonos(host)] : await discover()
+    const byId = new Map()
+    for (const device of devices) {
+      const list = await device.getAllGroups().catch(() => [])
+      for (const g of list) if (!byId.has(g.ID)) byId.set(g.ID, { name: g.Name, coordinator: g.CoordinatorDevice() })
+    }
+    return [...byId.values()]
+  }
+
+  // Grupperna sparas en minut, så att Spela låt inte väntar på en ny sökning varje gång.
+  let cache = null
+  async function groups({ fresh = false } = {}) {
+    if (!fresh && cache && Date.now() - cache.at < 60_000) return cache.groups
+    cache = { at: Date.now(), groups: await fetchGroups() }
+    return cache.groups
+  }
+
+  const matches = (g, wanted) => g.name.toLowerCase() === wanted || g.name.toLowerCase().split(' + ').includes(wanted)
 
   /** Gruppkoordinatorn för ett rum. Ett rum i en grupp hittas på gruppens namn eller på sitt eget. */
   async function coordinator(room) {
     const wanted = String(room).toLowerCase()
-    const all = await groups()
-    const hit = all.find((g) => g.name.toLowerCase() === wanted || g.name.toLowerCase().split(' + ').includes(wanted))
+    let all = await groups()
+    let hit = all.find((g) => matches(g, wanted))
+    if (!hit) {
+      all = await groups({ fresh: true })
+      hit = all.find((g) => matches(g, wanted))
+    }
     if (!hit) throw new Error(`Hittar inget Sonos-rum som heter ${room}. Finns: ${all.map((g) => g.name).join(', ') || 'inga'}.`)
     return hit.coordinator
   }
@@ -29,10 +64,38 @@ export function createSonos({ host, sid, sn, log = () => {} }) {
     coordinator,
     /** Rummens namn, sorterade. */
     async rooms() {
-      return (await groups()).map((g) => g.name).sort((a, b) => a.localeCompare(b, 'sv'))
+      return (await groups({ fresh: true })).map((g) => g.name).sort((a, b) => a.localeCompare(b, 'sv'))
     },
-    async play() {
-      throw new Error('Uppspelning i Sonos kommer i #147.')
+    /**
+     * Spelar en Spotify-låt i rummet från startMs (#147), utan att låtens början hörs:
+     * volym 0 → ersätt kön med låten → spela → vänta på PLAYING → hoppa till
+     * startMs → tona upp till volume på ungefär 1 s.
+     */
+    async play({ room, spotifyUri, startMs = 0, volume = 20 }) {
+      if (!sid || !sn) throw new Error('SONOS_SPOTIFY_SID och SONOS_SPOTIFY_SN saknas i bridge/.env.')
+      const uri = sonosSpotifyUri(spotifyUri, sid, sn)
+      if (!uri) throw new Error(`Låten har ingen giltig Spotify-länk (${spotifyUri ?? 'saknas'}).`)
+      const device = await coordinator(room)
+      await device.setVolume(0)
+      await device.flush()
+      try {
+        await device.queue({ uri, metadata: sonosSpotifyMetadata(spotifyUri, sid) })
+      } catch (e) {
+        throw new Error(`Sonos hittar inte låten via Spotify. Är Spotify kopplat i Sonos-appen? (${e.message})`)
+      }
+      await device.selectQueue()
+      await device.play()
+      const start = Date.now()
+      while ((await device.getCurrentState()) !== 'playing') {
+        if (Date.now() - start > 8000) throw new Error('Sonos började aldrig spela låten.')
+        await sleep(150)
+      }
+      if (startMs > 0) await device.seek(Math.round(startMs / 1000))
+      for (const level of fadeSteps(volume)) {
+        await device.setVolume(level)
+        await sleep(200)
+      }
+      log(`Spelar i ${room} från ${Math.round(startMs / 1000)} s, volym ${volume}.`)
     },
     async pause(room) {
       await (await coordinator(room)).pause()
