@@ -61,11 +61,11 @@ describe('Topplistan på mobilen', () => {
   it('visar plats 5 och nedåt med topp 4 som frågetecken, och följer stegen', () => {
     const { rerender } = render(<Leaderboard eventId="demo" uid="u5" guestClass="vanlig" config={config} step={0} final={false} />)
     act(() => pushResults({ leaderboard: { u5: entry('Eva', 5, 2), u6: entry('Fia', 6, 1) } }))
-    expect(names()).toEqual(['1?', '2?', '3?', '4?', '5Eva · du2 p', '6Fia1 p'])
+    expect(names()).toEqual(['1?', '2?', '3?', '4?', '5Eva · du2 p0', '6Fia1 p0'])
     expect(screen.getByRole('listitem', { current: true })).toHaveTextContent('Eva')
     rerender(<Leaderboard eventId="demo" uid="u5" guestClass="vanlig" config={config} step={1} final={false} />)
     act(() => pushResults({ leaderboard: { u4: entry('Dan', 4, 3), u5: entry('Eva', 5, 2), u6: entry('Fia', 6, 1) } }))
-    expect(names()).toEqual(['1?', '2?', '3?', '4Dan3 p', '5Eva · du2 p', '6Fia1 p'])
+    expect(names()).toEqual(['1?', '2?', '3?', '4Dan3 p0', '5Eva · du2 p0', '6Fia1 p0'])
   })
 
   it('efter sista steget: avsnitten Glöggprovning och Musikquiz', () => {
@@ -85,7 +85,7 @@ describe('Topplistan på mobilen', () => {
     expect(tasting).toHaveTextContent('Gissa glöggen')
     expect(tasting).toHaveTextContent('Du gissade 2 av 2 rätt – snyggt!')
     expect(within(screen.getByRole('region', { name: 'Musikquiz' })).getByRole('heading', { name: 'Musikquiz' })).toBeInTheDocument()
-    expect(names()).toEqual(['1Anna9 p', '2Eva · du2 p'])
+    expect(names()).toEqual(['1Anna9 p0', '2Eva · du2 p0'])
   })
 
   it('facit för Gissa glöggen visar varje nummer, rätt glögg och vad gästen gissade', () => {
@@ -99,6 +99,14 @@ describe('Topplistan på mobilen', () => {
       'nr 1Vit glögg · du gissade PortvinsglöggFel',
       'nr 2Portvinsglögg · du gissade Vit glöggFel',
     ])
+  })
+
+  it('visar stjärnorna bredvid poängen', () => {
+    render(<Leaderboard eventId="demo" uid="u5" guestClass="vanlig" config={config} step={4} final />)
+    act(() => pushResults({ leaderboard: { u1: { name: 'Anna', rank: 1, points: 9, stars: 7 }, u5: { name: 'Eva', rank: 2, points: 2, stars: 1 } } }))
+    expect(names()).toEqual(['1Anna9 p7', '2Eva · du2 p1'])
+    expect(screen.getByLabelText('7 stjärnor')).toBeInTheDocument()
+    expect(screen.getByLabelText('1 stjärna')).toBeInTheDocument()
   })
 
   it('sortedRows: placering, sedan poäng, stjärnor och namn', () => {

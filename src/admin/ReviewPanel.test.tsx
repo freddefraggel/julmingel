@@ -6,6 +6,7 @@ import type { Answer, Choice, EventConfig, Guest, LiveState } from '../types'
 import { ReviewPanel } from './ReviewPanel'
 
 vi.mock('../data', () => ({
+  getQuizTimes: vi.fn(() => Promise.resolve({})),
   showReview: vi.fn(),
   subscribeAnswers: vi.fn(),
   subscribeAssets: vi.fn(),
@@ -55,6 +56,7 @@ function renderPanel(live: LiveState) {
 beforeEach(() => {
   vi.clearAllMocks()
   mocked.showReview.mockResolvedValue()
+  mocked.getQuizTimes.mockResolvedValue({})
   mocked.subscribeCorrect.mockImplementation((_e, callback) => {
     pushCorrect = callback
     callback({ q1: 'B', q2: 'A', q3: 'C' })
@@ -76,11 +78,21 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('Rättning hos admin', () => {
+  it('kopierar också frågans tider till reveal/, så att gästen ser sina stjärnor', async () => {
+    const timing = { openedAt: 100_000, durationMs: 20_000 }
+    mocked.getQuizTimes.mockResolvedValue({ q1: timing })
+    renderPanel({ stage: 'wrapup', wrapup: { step: 'review' } })
+    await waitFor(() => expect(mocked.getQuizTimes).toHaveBeenCalledWith('demo'))
+    await act(async () => {})
+    fireEvent.click(screen.getByRole('button', { name: /Börja med fråga 1/ }))
+    await waitFor(() => expect(mocked.showReview).toHaveBeenCalledWith('demo', 'q1', 'B', timing))
+  })
+
   it('börjar med fråga 1 och kopierar rätt svar till reveal/ i samma anrop', async () => {
     renderPanel({ stage: 'wrapup', wrapup: { step: 'review' } })
     expect(screen.getByText('Rättningen har inte börjat')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Börja med fråga 1/ }))
-    await waitFor(() => expect(mocked.showReview).toHaveBeenCalledWith('demo', 'q1', 'B'))
+    await waitFor(() => expect(mocked.showReview).toHaveBeenCalledWith('demo', 'q1', 'B', undefined))
   })
 
   it('visar hur många som hade rätt och svarsfördelningen', () => {
@@ -95,14 +107,14 @@ describe('Rättning hos admin', () => {
   it('bläddrar med Föregående och Nästa, och direkt i listan', async () => {
     renderPanel({ stage: 'wrapup', wrapup: { step: 'review', qId: 'q2' } })
     fireEvent.click(screen.getByRole('button', { name: 'Föregående' }))
-    await waitFor(() => expect(mocked.showReview).toHaveBeenLastCalledWith('demo', 'q1', 'B'))
+    await waitFor(() => expect(mocked.showReview).toHaveBeenLastCalledWith('demo', 'q1', 'B', undefined))
     expect(screen.getByRole('button', { name: /Nästa fråga/ })).toHaveTextContent('Ny låt: Jingle Bells')
     fireEvent.click(screen.getByRole('button', { name: /Nästa fråga/ }))
-    await waitFor(() => expect(mocked.showReview).toHaveBeenLastCalledWith('demo', 'q3', 'C'))
+    await waitFor(() => expect(mocked.showReview).toHaveBeenLastCalledWith('demo', 'q3', 'C', undefined))
     const nav = screen.getByRole('navigation', { name: 'Alla frågor' })
     expect(within(nav).getByRole('button', { name: 'Fråga 2' })).toHaveAttribute('aria-current', 'true')
     fireEvent.click(within(nav).getByRole('button', { name: 'Fråga 1' }))
-    await waitFor(() => expect(mocked.showReview).toHaveBeenLastCalledWith('demo', 'q1', 'B'))
+    await waitFor(() => expect(mocked.showReview).toHaveBeenLastCalledWith('demo', 'q1', 'B', undefined))
   })
 
   it('kan inte visa en fråga som saknar rätt svar', () => {
@@ -127,7 +139,7 @@ describe('Rättning hos admin', () => {
   it('nästa fråga på samma låt startar inte om låten', async () => {
     renderPanel({ stage: 'wrapup', wrapup: { step: 'review', qId: 'q1' } })
     fireEvent.click(screen.getByRole('button', { name: /Nästa fråga/ }))
-    await waitFor(() => expect(mocked.showReview).toHaveBeenCalledWith('demo', 'q2', 'A'))
+    await waitFor(() => expect(mocked.showReview).toHaveBeenCalledWith('demo', 'q2', 'A', undefined))
     expect(mockedSpotify.startSong).not.toHaveBeenCalled()
   })
 
@@ -184,11 +196,11 @@ describe('Rättning av årtalsfrågor hos admin', () => {
   it('går igenom årtalsfrågorna i ordning med de vanliga frågorna', async () => {
     renderYear({ stage: 'wrapup', wrapup: { step: 'review', qId: 'q1' } })
     fireEvent.click(screen.getByRole('button', { name: /Nästa fråga/ }))
-    await waitFor(() => expect(mocked.showReview).toHaveBeenLastCalledWith('demo', 'y1', 1984))
+    await waitFor(() => expect(mocked.showReview).toHaveBeenLastCalledWith('demo', 'y1', 1984, undefined))
     cleanup()
     renderYear({ stage: 'wrapup', wrapup: { step: 'review', qId: 'q3' } })
     fireEvent.click(screen.getByRole('button', { name: /Nästa fråga/ }))
-    await waitFor(() => expect(mocked.showReview).toHaveBeenLastCalledWith('demo', 'y2', 1957))
+    await waitFor(() => expect(mocked.showReview).toHaveBeenLastCalledWith('demo', 'y2', 1957, undefined))
     const nav = screen.getByRole('navigation', { name: 'Alla frågor' })
     expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['1', '2', '3', '4'])
     expect(within(nav).getByRole('button', { name: 'Fråga 2' })).toBeEnabled()

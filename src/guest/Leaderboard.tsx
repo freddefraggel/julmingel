@@ -155,6 +155,12 @@ export function Leaderboard({ eventId, uid, guestClass, config, step, final, onB
                     {row.uid === uid && <span className="leaderboard__you"> · du</span>}
                   </span>
                   <span className="leaderboard__points">{row.points} p</span>
+                  <span className="leaderboard__stars" aria-label={row.stars === 1 ? '1 stjärna' : `${row.stars} stjärnor`}>
+                    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24">
+                      <path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z" fill="currentColor" />
+                    </svg>
+                    {row.stars}
+                  </span>
                 </li>
               )
             })}

@@ -88,13 +88,15 @@ export function setAnsweredCount(eventId: string, answered: AnsweredCount): Prom
 }
 
 /**
- * Rättning: visar en fråga för gästerna. Rätt svar kopieras från secret/ till
- * reveal/ i samma anrop, så att det syns först när frågan gås igenom.
+ * Rättning: visar en fråga för gästerna. Rätt svar, och frågans tider från
+ * secret/quizTimes (#142), kopieras till reveal/ i samma anrop, så att de syns
+ * först när frågan gås igenom. Med tiderna räknar gästen ut sina stjärnor.
  */
-export function showReview(eventId: string, qId: string, correct: AnswerValue): Promise<void> {
+export function showReview(eventId: string, qId: string, correct: AnswerValue, timing?: QuestionTiming | null): Promise<void> {
   return update(ref(firebase().db, eventPath(eventId)), {
     'live/wrapup/qId': qId,
     [`reveal/correct/${qId}`]: correct,
+    ...(timing ? { [`reveal/times/${qId}`]: { openedAt: timing.openedAt, durationMs: timing.durationMs } } : {}),
   })
 }
 

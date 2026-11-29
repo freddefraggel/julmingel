@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { subscribeOwnAnswer, subscribeReveal } from '../data'
-import { optionOf, type Answer, type AnswerValue, type Choice, type EventConfig, type EventReveal, type LiveState } from '../types'
-import { maxPointsFor, pointsFor } from '../scoring'
-import { countryName, Flag, Garland } from '../ui'
+import { optionOf, type Answer, type AnswerValue, type Choice, type EventConfig, type EventReveal, type LiveState, type QuestionTiming } from '../types'
+import { maxPointsFor, pointsFor, starsFor } from '../scoring'
+import { countryName, Flag, Garland, Stars } from '../ui'
 import { useAsset } from './assets'
 import './flags.css'
 import { questionPosition } from './Quiz'
@@ -46,6 +46,16 @@ export function songTitle(config: EventConfig | null, songId: string, songNumber
 /** Poäng hittills bland frågorna som har rättats, samma regler som topplistan (`pointsFor`). */
 export function pointsSoFar(correct: Record<string, AnswerValue> | undefined, answers: Record<string, Answer | null>): number {
   return Object.entries(correct ?? {}).reduce((sum, [qId, right]) => sum + pointsFor(answers[qId]?.choice, right), 0)
+}
+
+/**
+ * Stjärnorna gästen fick på frågan (#142), med samma regler som topplistan:
+ * bara för svar som ger poäng, efter hur mycket tid som var kvar. Null när det
+ * inte blev några poäng, eller när tiderna saknas (t.ex. äldre rättning).
+ */
+export function earnedStars(answer: Answer | null | undefined, right: AnswerValue, timing: QuestionTiming | undefined): number | null {
+  if (!answer || !timing || pointsFor(answer.choice, right) === 0) return null
+  return starsFor(answer.at, timing)
 }
 
 /** Texten under rättningen: vad svaret gav. */
@@ -96,7 +106,7 @@ export function Review({ eventId, uid, config, live }: Props) {
           </div>
           <h1 className="quiz-question">{position.question.text}</h1>
           {position.question.answerType === 'year' && typeof right === 'number' ? (
-            <ReviewYear question={position.question} answer={answers[qId]} right={right} />
+            <ReviewYear question={position.question} answer={answers[qId]} right={right} stars={earnedStars(answers[qId], right, reveal.times?.[qId])} />
           ) : (
             <>
               <ul className="review-options" aria-label="Svar">
@@ -112,7 +122,7 @@ export function Review({ eventId, uid, config, live }: Props) {
                   />
                 ))}
               </ul>
-              <Verdict answer={answers[qId]} right={right} />
+              <Verdict answer={answers[qId]} right={right} stars={earnedStars(answers[qId], right, reveal.times?.[qId])} />
             </>
           )}
         </>
@@ -159,12 +169,13 @@ function ReviewOption({ choice, value, image, flag = false, right, mine }: Optio
   )
 }
 
-function Verdict({ answer, right }: { answer: Answer | null | undefined; right: AnswerValue }) {
+function Verdict({ answer, right, stars }: { answer: Answer | null | undefined; right: AnswerValue; stars: number | null }) {
   if (answer === undefined) return null
   const text = verdictText(answer, right)
   return (
     <p className={`review__verdict${answer && pointsFor(answer.choice, right) > 0 ? ' review__verdict--right' : ''}`} role="status">
       {text}
+      {stars !== null && <Stars count={stars} label={`${stars} av 3 snabbhetsstjärnor`} />}
     </p>
   )
 }
