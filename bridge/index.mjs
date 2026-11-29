@@ -1,0 +1,125 @@
+// Sonos-bryggan (#146): lyssnar på live/player/request i Firebase och styr
+// Sonos över det lokala nätet. Startas med `npm run bridge`; konfiguration i
+// bridge/.env (se bridge/.env.example). Ingen port öppnas: bryggan ansluter
+// utåt till Firebase och inåt till Sonos.
+
+import { readFileSync, existsSync } from 'node:fs'
+import { initializeApp } from 'firebase/app'
+import { connectAuthEmulator, getAuth, signInWithEmailAndPassword } from 'firebase/auth'
+import { connectDatabaseEmulator, getDatabase, onDisconnect, onValue, ref, serverTimestamp, set, update } from 'firebase/database'
+import { decide, parseEnv } from './logic.mjs'
+import { createSonos } from './sonos.mjs'
+
+const envFile = new URL('./.env', import.meta.url)
+const env = { ...(existsSync(envFile) ? parseEnv(readFileSync(envFile, 'utf8')) : {}), ...process.env }
+const need = (key) => {
+  if (!env[key]) {
+    console.error(`Saknar ${key} i bridge/.env (se bridge/.env.example).`)
+    process.exit(1)
+  }
+  return env[key]
+}
+
+const EVENT_ID = need('EVENT_ID')
+const emulator = env.FIREBASE_EMULATOR === 'true'
+const PROJECT = emulator ? 'demo-glogg-mingel' : need('FIREBASE_PROJECT_ID')
+const app = initializeApp(
+  emulator
+    ? { apiKey: 'demo-api-key', projectId: PROJECT, databaseURL: `http://127.0.0.1:9000?ns=${PROJECT}-default-rtdb` }
+    : {
+        apiKey: need('FIREBASE_API_KEY'),
+        authDomain: need('FIREBASE_AUTH_DOMAIN'),
+        databaseURL: need('FIREBASE_DATABASE_URL'),
+        projectId: PROJECT,
+        appId: env.FIREBASE_APP_ID,
+      },
+)
+const auth = getAuth(app)
+const db = getDatabase(app)
+if (emulator) {
+  const [authHost, dbHost] = [env.FIREBASE_AUTH_EMULATOR_HOST ?? '127.0.0.1:9099', env.FIREBASE_DATABASE_EMULATOR_HOST ?? '127.0.0.1:9000']
+  connectAuthEmulator(auth, `http://${authHost}`, { disableWarnings: true })
+  const [host, port] = dbHost.split(':')
+  connectDatabaseEmulator(db, host, Number(port))
+}
+
+const log = (...args) => console.log(new Date().toLocaleTimeString('sv-SE'), ...args)
+const event = (path) => ref(db, `events/${EVENT_ID}/${path}`)
+
+const sonos = createSonos({ host: env.SONOS_HOST || undefined, sid: env.SONOS_SPOTIFY_SID, sn: env.SONOS_SPOTIFY_SN, log })
+
+await signInWithEmailAndPassword(auth, need('BRIDGE_EMAIL'), need('BRIDGE_PASSWORD'))
+log(`Inloggad som brygga för kvällen ${EVENT_ID}${emulator ? ' (emulatorn)' : ''}.`)
+
+// Läget och uppgifterna som bryggan behöver.
+let offset = 0
+let player = {}
+let songs = {}
+let statusRequestId = null
+let handledId = null
+onValue(ref(db, '.info/serverTimeOffset'), (s) => (offset = s.val() ?? 0))
+onValue(event('config/player'), (s) => (player = s.val() ?? {}))
+onValue(event('config/songs'), (s) => (songs = s.val() ?? {}))
+onValue(event('live/player/status'), (s) => (statusRequestId = s.val()?.requestId ?? null))
+
+// Bryggans egen status: online med rumlistan, och offline så fort anslutningen bryts.
+const bridgeRef = event('live/player/bridge')
+let rooms = []
+async function announce() {
+  try {
+    rooms = await sonos.rooms()
+  } catch (e) {
+    log('Hittar inga Sonos-rum:', e.message)
+  }
+  await set(bridgeRef, { online: true, rooms, lastSeen: serverTimestamp() })
+}
+onValue(ref(db, '.info/connected'), async (s) => {
+  if (s.val() !== true) return
+  await onDisconnect(bridgeRef).update({ online: false })
+  await announce()
+  log(`Online. Rum: ${rooms.join(', ') || 'inga'}.`)
+})
+setInterval(() => void announce().catch(() => {}), 60_000)
+
+// Kommandon: varje id körs en gång, gamla ignoreras, och inget görs utanför Sonos-läget.
+let queue = Promise.resolve()
+onValue(event('live/player/request'), (snapshot) => {
+  const request = snapshot.val()
+  const verdict = decide(request, { handledId, statusRequestId, mode: player.mode, serverNow: Date.now() + offset })
+  if (verdict === 'none' || verdict === 'done') return
+  handledId = request.id
+  if (verdict === 'mode') return log(`Läget är ${player.mode ?? 'inte valt'}, inte sonos: rör inte Sonos (${request.action}).`)
+  if (verdict === 'old') return log(`Ignorerar gammalt kommando ${request.action} (${request.id}).`)
+  queue = queue.then(() => run(request))
+})
+
+async function run(request) {
+  const room = player.sonosRoom
+  const song = request.songId ? songs[request.songId] : null
+  log(`Kör ${request.action}${song ? ` ${song.title ?? request.songId}` : ''} i ${room ?? '?'}.`)
+  let status
+  try {
+    if (!room) throw new Error('Inget Sonos-rum är valt. Välj rum under Uppspelning.')
+    if (request.action === 'play') {
+      if (!song) throw new Error('Hittar inte låten i kvällens låtlista.')
+      await sonos.play({ room, spotifyUri: song.spotifyUri, startMs: request.startMs ?? song.startMs ?? 0, volume: player.volume ?? 20 })
+      status = { state: 'playing', songId: request.songId }
+    } else if (request.action === 'pause') {
+      await sonos.pause(room)
+      status = { state: 'paused', songId: request.songId ?? null }
+    } else {
+      await sonos.stop(room)
+      status = { state: 'stopped', songId: null }
+    }
+  } catch (e) {
+    log('Fel:', e.message)
+    status = { state: 'error', songId: request.songId ?? null, error: e.message }
+  }
+  await set(event('live/player/status'), { ...status, requestId: request.id }).catch((e) => log('Kunde inte skriva status:', e.message))
+}
+
+process.on('SIGINT', async () => {
+  log('Stänger bryggan.')
+  await update(bridgeRef, { online: false }).catch(() => {})
+  process.exit(0)
+})
