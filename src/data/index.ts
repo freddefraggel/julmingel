@@ -45,3 +45,4 @@ export { revealNumbers, saveGuess, subscribeAllGuesses, subscribeOwnGuess } from
 export { loadResultsInput, subscribeResults, writeResults, type ResultsInput } from './results'
 export { createEvent, eventExists, subscribeEventIndex, touchEventIndex } from './events'
 export { saveNote, subscribeNotes } from './notes'
+export { newPlayerRequestId, savePlayerConfig, sendPlayerRequest, subscribePlayerConfig, writePlayerStatus } from './player'

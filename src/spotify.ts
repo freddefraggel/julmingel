@@ -473,12 +473,17 @@ export type StartOptions = {
   fadeInMs?: number
 }
 
-export async function startSong(cue: SongCue, options: StartOptions = {}): Promise<StartResult> {
+/**
+ * Med `device` (från config/player/spotifyDeviceId via src/player.ts) har läget
+ * redan valts av kvällen, så enhetens reservläge gäller inte; tom sträng betyder
+ * att ingen enhet är vald.
+ */
+export async function startSong(cue: SongCue, options: StartOptions = {}, device?: string): Promise<StartResult> {
   const position = options.positionMs ?? cue.startMs
   const manual = (reason?: string): StartResult => ({ kind: 'manual', cue, instruction: manualInstruction(cue, position), reason })
-  if (getPlaybackMode() === 'manual') return manual()
+  if (device === undefined && getPlaybackMode() === 'manual') return manual()
   if (!isLoggedIn()) return manual('Inte inloggad mot Spotify.')
-  const deviceId = getDeviceId()
+  const deviceId = device === undefined ? getDeviceId() : device || null
   if (!deviceId) return manual('Ingen Spotify-enhet vald.')
   const missing = () => manual(`Spotify hittar inte den valda enheten. ${DEVICE_HELP}`)
   try {

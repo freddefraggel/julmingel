@@ -15,6 +15,9 @@ vi.mock('../spotify', async (importOriginal) => ({
 }))
 
 vi.mock('../data', () => ({
+  newPlayerRequestId: vi.fn(() => 'r1'),
+  sendPlayerRequest: vi.fn(() => Promise.resolve()),
+  writePlayerStatus: vi.fn(() => Promise.resolve()),
   loadPreparation: vi.fn(),
   newConfigId: vi.fn(),
   savePreparation: vi.fn(),
@@ -292,12 +295,12 @@ describe('Musikquiz', () => {
     await open(withQuiz)
     fireEvent.click(within(quiz()).getByRole('button', { name: /Lyssna från 0:30/ }))
     await within(quiz()).findByRole('button', { name: /Pausa/ })
-    expect(mockedSpotify.startSong).toHaveBeenCalledWith(
-      expect.objectContaining({ songId: 's1', number: 1, spotifyUri: TRACK, startMs: 30_000, title: 'Last Christmas' }),
-    )
+    expect(mockedSpotify.startSong.mock.calls[0]![0]).toMatchObject({ songId: 's1', number: 1, spotifyUri: TRACK, startMs: 30_000, title: 'Last Christmas' })
+    expect(mockedSpotify.startSong.mock.calls[0]![2]).toBe('vardagsrum')
+    expect(mocked.sendPlayerRequest).toHaveBeenCalledWith('demo', expect.objectContaining({ action: 'play', songId: 's1', startMs: 30_000 }))
     fireEvent.click(within(quiz()).getByRole('button', { name: /Pausa/ }))
     expect(within(quiz()).getByRole('button', { name: /Lyssna från 0:30/ })).toBeInTheDocument()
-    expect(mockedSpotify.pause).toHaveBeenCalled()
+    await waitFor(() => expect(mocked.sendPlayerRequest).toHaveBeenLastCalledWith('demo', expect.objectContaining({ action: 'pause' })))
   })
 
   it('Lyssna säger varför det inte går, t.ex. utan inloggning', async () => {

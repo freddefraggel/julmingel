@@ -6,6 +6,9 @@ import type { Answer, Choice, EventConfig, Guest, LiveState } from '../types'
 import { ReviewPanel } from './ReviewPanel'
 
 vi.mock('../data', () => ({
+  newPlayerRequestId: vi.fn(() => 'r1'),
+  sendPlayerRequest: vi.fn(() => Promise.resolve()),
+  writePlayerStatus: vi.fn(() => Promise.resolve()),
   getQuizTimes: vi.fn(() => Promise.resolve({})),
   showReview: vi.fn(),
   subscribeAnswers: vi.fn(),
@@ -154,9 +157,9 @@ describe('Rättning hos admin', () => {
     renderPanel({ stage: 'wrapup', wrapup: { step: 'review', qId: 'q2' } })
     expect(screen.getByText('Spelar från 0:30')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Spela låten igen' }))
-    await waitFor(() => expect(mockedSpotify.replaySong).toHaveBeenCalled())
-    expect(mockedSpotify.replaySong.mock.calls[0]![0]).toMatchObject({ songId: 's1' })
-    expect(mockedSpotify.replaySong.mock.calls[0]![1]).toEqual({ positionMs: 30_000, fadeInMs: 1_500 })
+    await waitFor(() => expect(mockedSpotify.startSong).toHaveBeenCalled())
+    expect(mockedSpotify.startSong.mock.calls[0]![0]).toMatchObject({ songId: 's1' })
+    expect(mockedSpotify.startSong.mock.calls[0]![1]).toEqual({ positionMs: 30_000, fadeInMs: 1_500 })
   })
 })
 

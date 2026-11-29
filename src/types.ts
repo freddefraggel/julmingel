@@ -68,6 +68,8 @@ export type EventConfig = {
   gloggs?: Record<string, Glogg>
   songs?: Record<string, Song>
   questions?: Record<string, Question>
+  /** Uppspelningen: Sonos, Spotify eller manuellt (#148). */
+  player?: PlayerConfig
 }
 
 // ── secret/: bara admin ─────────────────────────────────────────────────────
@@ -119,6 +121,8 @@ export type LiveState = {
   wrapup?: LiveWrapup
   /** Hur många som har svarat på frågan som visas. Admin skriver det, eftersom gäster inte får läsa andras svar. */
   answered?: AnsweredCount
+  /** Uppspelningens kommando och status, och Sonos-bryggan (#148). */
+  player?: LivePlayer
 }
 
 export type AnsweredCount = { qId: string; count: number; total: number }
@@ -235,3 +239,46 @@ export function isChoiceQuestion(question: Question | undefined | null): questio
 export function optionOf(question: Question, choice: Choice): string {
   return isChoiceQuestion(question) ? question.options[choice] : ''
 }
+
+// ── Uppspelning (#148) ──────────────────────────────────────────────────────
+
+/** Var musiken spelas: Sonos via bryggan, Spotify direkt från admin-enheten, eller för hand. */
+export type PlayerMode = 'sonos' | 'spotify' | 'manual'
+
+/** config/player: kvällens val, som Sonos-bryggan också läser. */
+export type PlayerConfig = {
+  mode?: PlayerMode
+  /** Sonos-rummet, t.ex. ”Vardagsrum”. */
+  sonosRoom?: string
+  /** Grundvolym 0–100 i Sonos. */
+  volume?: number
+  spotifyDeviceId?: string
+  spotifyDeviceName?: string
+}
+
+export type PlayerAction = 'play' | 'pause' | 'stop'
+
+/** live/player/request: admin skriver, bryggan (Sonos) eller admin-enheten (Spotify) utför. */
+export type PlayerRequest = {
+  /** Unikt per tryck (push-id); varje id körs en gång. */
+  id: string
+  action: PlayerAction
+  songId?: string
+  /** Låtens Spotify-länk, så att även en osparad låt kan spelas (t.ex. provlyssning på Förbered kvällen). */
+  spotifyUri?: string
+  startMs?: number
+  at: ServerTime
+}
+
+/** live/player/status: vad som hände med senaste kommandot. */
+export type PlayerStatus = {
+  state: 'playing' | 'paused' | 'stopped' | 'error'
+  songId?: string | null
+  requestId: string
+  error?: string
+}
+
+/** live/player/bridge: Sonos-bryggans närvaro och rum. */
+export type BridgeStatus = { online: boolean; rooms?: string[]; lastSeen?: ServerTime }
+
+export type LivePlayer = { request?: PlayerRequest; status?: PlayerStatus; bridge?: BridgeStatus }
