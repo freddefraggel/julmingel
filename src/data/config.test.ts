@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readProductionConfig } from './config'
+import { emulatorHost, readProductionConfig } from './config'
 
 const full = {
   VITE_FIREBASE_API_KEY: 'key',
@@ -23,5 +23,17 @@ describe('readProductionConfig', () => {
   it('ger null om något värde saknas eller är tomt', () => {
     expect(readProductionConfig({ ...full, VITE_FIREBASE_APP_ID: undefined })).toBeNull()
     expect(readProductionConfig({ ...full, VITE_FIREBASE_API_KEY: '' })).toBeNull()
+  })
+})
+
+describe('emulatorHost', () => {
+  it('samma adress som sidan, så att en mobil på nätet når datorns emulator (npm run dev:lan)', () => {
+    expect(emulatorHost('192.168.1.23')).toBe('192.168.1.23')
+    expect(emulatorHost('127.0.0.1')).toBe('127.0.0.1')
+  })
+
+  it('localhost och tom adress blir 127.0.0.1, där emulatorn lyssnar', () => {
+    expect(emulatorHost('localhost')).toBe('127.0.0.1')
+    expect(emulatorHost('')).toBe('127.0.0.1')
   })
 })

@@ -32,6 +32,7 @@ Kräver Node och Java 21 (för Firebase Emulator Suite).
   - Appens databas i emulatorns översikt: http://127.0.0.1:4000/database/demo-glogg-mingel-default-rtdb/data (översikten kan visa en annan, tom instans som standard)
   - `#/design` visar grundkomponenterna, bara i utvecklingsläge
   - `VITE_FIREBASE_EMULATOR=false` kör mot det riktiga projektet i stället
+- `npm run dev:lan`: som `npm run dev`, men Vite och emulatorerna lyssnar på hela nätet (`firebase.lan.json`), så att mobiler på samma wifi når gästsidan. Fyller i både demo- och testkvällen och skriver ut adresserna och en QR-kod. Admin med Spotify körs ändå på `http://127.0.0.1:5173`
 - `npm run seed:test`: skriver testkvällen i `scripts/testkvall.json` (10 quizfrågor till 6 låtar, 5 glögger) till `/events/testkvall` i emulatorn, med koden `testglogg`. Kräver att emulatorerna körs. `npm run seed:test -- --prod` skriver till det riktiga projektet via din firebase-inloggning och frågar först
 - `npm test`: Vitest (routing, komponenter, kodstruktur, poängräkning i `src/scoring.ts`)
 - `npm run test:rules`: databasreglerna testas mot emulatorn (`tests/rules/`)

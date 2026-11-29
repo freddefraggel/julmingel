@@ -12,7 +12,15 @@ export const EMULATOR_PROJECT_ID = 'demo-glogg-mingel'
  */
 export const EMULATOR_DATABASE = `${EMULATOR_PROJECT_ID}-default-rtdb`
 
-export const EMULATOR_HOST = '127.0.0.1'
+/**
+ * Emulatorns adress: samma dator som sidan kommer från. Öppnas sidan på
+ * http://127.0.0.1:5173 blir det 127.0.0.1 som förut; med npm run dev:lan och en
+ * mobil på http://192.168.1.23:5173 blir det datorns adress (#137).
+ */
+export function emulatorHost(hostname: string = typeof window === 'undefined' ? '' : window.location.hostname): string {
+  return hostname && hostname !== 'localhost' ? hostname : '127.0.0.1'
+}
+
 export const EMULATOR_PORTS = { auth: 9099, database: 9000 } as const
 
 /**
@@ -42,7 +50,7 @@ export function firebaseOptions(): FirebaseOptions {
     return {
       apiKey: 'demo-api-key',
       projectId: EMULATOR_PROJECT_ID,
-      databaseURL: `http://${EMULATOR_HOST}:${EMULATOR_PORTS.database}?ns=${EMULATOR_DATABASE}`,
+      databaseURL: `http://${emulatorHost()}:${EMULATOR_PORTS.database}?ns=${EMULATOR_DATABASE}`,
     }
   }
   if (!productionConfig) {
