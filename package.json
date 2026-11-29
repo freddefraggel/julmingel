@@ -11,6 +11,7 @@
     "emulators:lan": "firebase emulators:start --project demo-glogg-mingel --config firebase.lan.json",
     "seed": "node scripts/seed-emulator.mjs",
     "seed:test": "node scripts/seed-test.mjs",
+    "bridge:spike": "node bridge/spike.mjs",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
@@ -40,6 +41,7 @@
     "concurrently": "^10.0.7",
     "firebase-tools": "^15.37.0",
     "jsdom": "^31.0.1",
+    "sonos": "^1.14.4",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",
     "vitest": "^5.1.1"
