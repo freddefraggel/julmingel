@@ -1,6 +1,6 @@
 import { pointsFor } from '../scoring'
 import type { Answer, YearQuestion } from '../types'
-import { YearTimeline, type YearMarker } from '../ui'
+import { Stars, YearTimeline, type YearMarker } from '../ui'
 import './review-year.css'
 
 /** ”ett år ifrån”, ”två år ifrån”, ”5 år ifrån”; exakt rätt år blir ”exakt rätt”. */
@@ -16,17 +16,19 @@ type Props = {
   /** undefined medan svaret laddas, null om gästen inte svarade. */
   answer: Answer | null | undefined
   right: number
+  /** Stjärnorna gästen fick, eller null (inga poäng eller inga tider). */
+  stars?: number | null
 }
 
 /**
  * 7a. Rättning av en årtalsfråga (design: *Gäst – rättning*): rätt år stort,
  * gästens svar, tidslinjen med poängfälten 3/2/1 runt rätt år och poängen.
  *
- * Stjärnorna visas inte här: tiderna (`secret/quizTimes`) kan gäster inte
- * läsa, och snittet bland gästerna kräver andras svar. Båda syns i topplistan
- * respektive hos admin.
+ * Stjärnorna räknas från frågans tider, som admin kopierar till reveal/times
+ * i rättningen (#142). Snittet bland gästerna kräver andras svar och syns bara
+ * hos admin.
  */
-export function ReviewYear({ question, answer, right }: Props) {
+export function ReviewYear({ question, answer, right, stars = null }: Props) {
   const { min, max } = question.options
   const mine = typeof answer?.choice === 'number' ? answer.choice : null
   const points = mine === null ? 0 : pointsFor(mine, right)
@@ -57,6 +59,7 @@ export function ReviewYear({ question, answer, right }: Props) {
       {answer !== undefined && (
         <p className={`review-year__points${points > 0 ? ' review-year__points--scored' : ''}`}>
           {points > 0 ? `+${points} p` : '0 p'}
+          {stars !== null && <Stars count={stars} label={`${stars} av 3 snabbhetsstjärnor`} />}
         </p>
       )}
     </div>

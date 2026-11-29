@@ -2,7 +2,7 @@ import { act, cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as data from '../data'
 import type { Answer, EventConfig, EventReveal } from '../types'
-import { pointsSoFar, Review, songTitle, verdictText } from './Review'
+import { earnedStars, pointsSoFar, Review, songTitle, verdictText } from './Review'
 import { yearsOffText } from './ReviewYear'
 
 vi.mock('../data', () => ({
@@ -69,6 +69,38 @@ describe('Rättning på mobilen', () => {
     render(<Review eventId="demo" uid="u1" config={withFlag} live={{ stage: 'wrapup', wrapup: { step: 'review', qId: 'f1' } }} />)
     const options = screen.getAllByRole('listitem').map((li) => li.textContent)
     expect(options).toEqual(['ASverigeDitt svar', 'BNorge', 'CDanmarkRätt svar', 'DFinland'])
+  })
+
+  it('visar stjärnorna gästen fick bredvid poängen, när svaret var rätt', () => {
+    // Gästen svarade vid 1, frågan öppnades vid 0 och var öppen i 20 s: nästan all tid kvar.
+    mocked.subscribeReveal.mockImplementation((_e, callback) => {
+      callback({ correct: { q1: 'B', q2: 'A' }, times: { q2: { openedAt: 0, durationMs: 20_000 } } })
+      return () => {}
+    })
+    render(<Review eventId="demo" uid="u1" config={config} live={{ stage: 'wrapup', wrapup: { step: 'review', qId: 'q2' } }} />)
+    const verdict = screen.getByRole('status')
+    expect(verdict).toHaveTextContent('Rätt! +2 poäng.')
+    expect(within(verdict).getByRole('img', { name: '3 av 3 snabbhetsstjärnor' })).toBeInTheDocument()
+  })
+
+  it('inga stjärnor vid fel svar, eller när tiderna saknas', () => {
+    mocked.subscribeReveal.mockImplementation((_e, callback) => {
+      callback({ correct: { q1: 'B', q2: 'A' }, times: { q1: { openedAt: 0, durationMs: 20_000 } } })
+      return () => {}
+    })
+    render(<Review eventId="demo" uid="u1" config={config} live={{ stage: 'wrapup', wrapup: { step: 'review', qId: 'q1' } }} />)
+    expect(within(screen.getByRole('status')).queryByRole('img')).not.toBeInTheDocument()
+  })
+
+  it('earnedStars: bara för svar som ger poäng, efter tiden kvar', () => {
+    const timing = { openedAt: 0, durationMs: 20_000 }
+    expect(earnedStars({ choice: 'A', at: 1_000 }, 'A', timing)).toBe(3)
+    expect(earnedStars({ choice: 'A', at: 12_000 }, 'A', timing)).toBe(1)
+    expect(earnedStars({ choice: 'B', at: 1_000 }, 'A', timing)).toBeNull()
+    expect(earnedStars({ choice: 1983, at: 1_000 }, 1984, timing)).toBe(3)
+    expect(earnedStars({ choice: 1990, at: 1_000 }, 1984, timing)).toBeNull()
+    expect(earnedStars({ choice: 'A', at: 1_000 }, 'A', undefined)).toBeNull()
+    expect(earnedStars(null, 'A', timing)).toBeNull()
   })
 
   it('säger Rätt när gästen hade rätt', () => {
@@ -154,6 +186,19 @@ describe('Rättning av en årtalsfråga på mobilen', () => {
       return () => {}
     })
   }
+
+  it('årtal: stjärnorna syns bredvid poängen', () => {
+    mocked.subscribeReveal.mockImplementation((_e, callback) => {
+      callback({ correct: { y1: 1984, q2: 'A' }, times: { y1: { openedAt: 0, durationMs: 20_000 } } })
+      return () => {}
+    })
+    mocked.subscribeOwnAnswer.mockImplementation((_e, qId, _u, callback) => {
+      callback(qId === 'y1' ? { choice: 1983, at: 8_000 } : null)
+      return () => {}
+    })
+    render(<Review eventId="demo" uid="u1" config={yearConfig} live={live} />)
+    expect(screen.getByRole('img', { name: '2 av 3 snabbhetsstjärnor' })).toBeInTheDocument()
+  })
 
   it('visar rätt år stort, gästens svar och poängen', () => {
     answerWith({ choice: 1983, at: 1 })

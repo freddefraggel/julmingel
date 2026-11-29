@@ -49,3 +49,11 @@
 .review-year__points--scored {
   color: var(--color-gold);
 }
+
+/* Stjärnorna bredvid poängen (#142) */
+.review-year__points {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}

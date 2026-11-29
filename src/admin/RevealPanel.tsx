@@ -99,7 +99,9 @@ export function RevealPanel({ eventId, config, live, guests, disabled, save }: P
                 <li key={row.uid} className="reveal-rest__row">
                   <span className="reveal-rest__pos">{row.rank}</span>
                   <span className="reveal-rest__name">{row.name}</span>
-                  <span className="reveal-rest__points">{row.points} p</span>
+                  <span className="reveal-rest__points">
+                    {row.points} p · {row.stars === 1 ? '1 stjärna' : `${row.stars} stjärnor`}
+                  </span>
                 </li>
               ))}
             </ol>

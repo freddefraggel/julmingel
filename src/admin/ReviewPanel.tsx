@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { showReview, subscribeAnswers, subscribeAssets, subscribeCorrect } from '../data'
+import { getQuizTimes, showReview, subscribeAnswers, subscribeAssets, subscribeCorrect } from '../data'
 import { formatPosition, replaySong, REVIEW_PLAYBACK, songLabel, startSong, type StartResult } from '../spotify'
-import { optionOf, type Answer, type AnswerValue, type EventConfig, type Guest, type LiveState } from '../types'
+import { optionOf, type Answer, type AnswerValue, type EventConfig, type Guest, type LiveState, type QuestionTiming } from '../types'
 import { Button, countryName, Flag } from '../ui'
 import { answerStats, CHOICES, positionLabel, quizPlan, yearAnswerStats, type PlannedQuestion } from './quiz'
 import { YearAnswers } from './YearAnswers'
@@ -28,6 +28,19 @@ export function ReviewPanel({ eventId, config, live, guests, disabled, save }: P
   const current = plan[index] ?? null
 
   const [correct, setCorrect] = useState<Record<string, AnswerValue>>({})
+  // Frågornas tider, till gästernas stjärnor i rättningen (#142). De ändras inte efter quizet.
+  const [quizTimes, setQuizTimes] = useState<Record<string, QuestionTiming>>({})
+  useEffect(() => {
+    let active = true
+    getQuizTimes(eventId)
+      .then((times) => {
+        if (active) setQuizTimes(times)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [eventId])
   const [answers, setAnswers] = useState<Record<string, Answer>>({})
   const [assets, setAssets] = useState<Record<string, string>>({})
   const [playback, setPlayback] = useState<StartResult | null>(null)
@@ -48,7 +61,7 @@ export function ReviewPanel({ eventId, config, live, guests, disabled, save }: P
   async function show(target: PlannedQuestion) {
     const right = correct[target.qId]
     if (right === undefined || right === null) return
-    const ok = await save(() => showReview(eventId, target.qId, right))
+    const ok = await save(() => showReview(eventId, target.qId, right, quizTimes[target.qId]))
     // En ny låt i rättningen börjar spela av sig själv, 30 sekunder in med en kort fade-in.
     // Nästa fråga på samma låt rör inte uppspelningen.
     if (ok && target.cue.songId !== current?.cue.songId) setPlayback(await startSong(target.cue, REVIEW_PLAYBACK))

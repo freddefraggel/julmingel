@@ -282,6 +282,13 @@ describe('betyg och gissningar', () => {
     await assertFails(set(ref(db('anna'), `${E}/guesses/anna`), { map: { 1: 'g1' }, locked: false }))
   })
 
+  it('admin kopierar frågans tider till reveal/times i rättningen, gäster läser men skriver inte (#142)', async () => {
+    const times = { openedAt: 100_000, durationMs: 20_000 }
+    await assertSucceeds(update(ref(db('admin'), E), { 'live/wrapup/qId': 'q1', 'reveal/correct/q1': 'B', 'reveal/times/q1': times }))
+    await assertSucceeds(get(ref(db('anna'), `${E}/reveal/times/q1`)))
+    await assertFails(set(ref(db('anna'), `${E}/reveal/times/q1`), times))
+  })
+
   it('admin avslöjar glöggordningen i reveal/numbers, gäster läser men skriver inte', async () => {
     await assertSucceeds(set(ref(db('admin'), `${E}/reveal/numbers`), { vanlig: { 1: 'g1' } }))
     await assertSucceeds(get(ref(db('anna'), `${E}/reveal/numbers`)))

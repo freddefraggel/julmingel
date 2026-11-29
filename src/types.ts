@@ -128,6 +128,8 @@ export type AnsweredCount = { qId: string; count: number; total: number }
 export type EventReveal = {
   correct?: Record<string, AnswerValue>
   numbers?: Partial<Record<GuestClass, Record<GloggNumber, string>>>
+  /** Frågans tider, kopierade från secret/quizTimes i rättningen, så att gästen ser sina stjärnor (#142). */
+  times?: Record<string, QuestionTiming>
 }
 
 // ── Gästernas egna noder ────────────────────────────────────────────────────
