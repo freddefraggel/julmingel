@@ -233,7 +233,7 @@ describe('Musikquizet hos admin: Spela låt, sedan Visa fråga', () => {
     renderPanel(open('q2'))
     const next = screen.getByRole('region', { name: 'Härnäst' })
     expect(within(next).queryAllByRole('listitem')).toHaveLength(0)
-    expect(within(next).getByText('Sista frågan om den här låten.')).toBeInTheDocument()
+    expect(within(next).getByText('Inga fler frågor om den här låten. Nästa fråga kommer med en ny låt.')).toBeInTheDocument()
     cleanup()
     renderPanel(open('q3'))
     const last = within(screen.getByRole('region', { name: 'Härnäst' })).getAllByRole('listitem')
