@@ -90,6 +90,8 @@ export function secondsLeft(openedAt: number, durationMs: number, serverNow: num
 /** Vad huvudknappen gör: starta en låt, visa en fråga, eller inget (frågan är öppen eller quizet är klart). */
 export type QuizAction =
   | { kind: 'play'; target: PlannedQuestion; label: string }
+  /** Spela vidare (#167): låten är pausad och fortsätter där den stannade. */
+  | { kind: 'resume'; target: PlannedQuestion; label: string }
   | { kind: 'open'; target: PlannedQuestion; label: string }
   | { kind: 'wait'; label: string }
 
@@ -125,6 +127,8 @@ export function quizControl(
   plan: readonly PlannedQuestion[],
   quiz: { state: string; qId?: string } | null | undefined,
   secondsLeft: number | null,
+  /** Låten som är pausad (live/player/status), så att den kan spelas vidare i stället för att börja om. */
+  pausedSongId: string | null = null,
 ): QuizControl {
   const find = (qId: string | undefined) => plan.find((p) => p.qId === qId) ?? null
   const state = quiz?.state ?? 'idle'
@@ -170,9 +174,10 @@ export function quizControl(
   // idle: fortsätt där quizet pausades, annars från början.
   const target = at ?? plan[0] ?? null
   if (!target) return { current: null, primary: done, side: null, later: 'Sista frågan' }
+  const resumes = pausedSongId !== null && target.cue.songId === pausedSongId
   return {
     current: target,
-    primary: playAction(target),
+    primary: resumes ? { kind: 'resume', target, label: `Spela vidare · låt ${target.cue.number}` } : playAction(target),
     side: nextSong(plan, target) ? { kind: 'skip', label: 'Hoppa över låten' } : null,
     later: laterFrom(target),
   }

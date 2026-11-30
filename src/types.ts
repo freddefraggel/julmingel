@@ -256,7 +256,8 @@ export type PlayerConfig = {
   spotifyDeviceName?: string
 }
 
-export type PlayerAction = 'play' | 'pause' | 'stop'
+/** `resume` fortsätter en pausad låt där den stannade (#167). */
+export type PlayerAction = 'play' | 'pause' | 'resume' | 'stop'
 
 /** live/player/request: admin skriver, bryggan (Sonos) eller admin-enheten (Spotify) utför. */
 export type PlayerRequest = {

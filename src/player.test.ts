@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as data from './data'
-import { pause, play, playerMode, status, stop } from './player'
+import { pause, pausedSongId, play, playerMode, resume, status, stop } from './player'
 import * as spotify from './spotify'
 import type { SongCue } from './spotify'
 
@@ -16,6 +16,7 @@ vi.mock('./spotify', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./spotify')>()),
   startSong: vi.fn(),
   pause: vi.fn(() => Promise.resolve()),
+  resume: vi.fn(() => Promise.resolve()),
   isLoggedIn: vi.fn(() => true),
 }))
 
@@ -102,6 +103,38 @@ describe('pause och stop', () => {
     await stop('demo', { mode: 'spotify', spotifyDeviceId: 'macbook' })
     expect(mocked.sendPlayerRequest).toHaveBeenLastCalledWith('demo', { id: 'r1', action: 'stop' })
     expect(mocked.writePlayerStatus).toHaveBeenLastCalledWith('demo', { state: 'stopped', songId: null, requestId: 'r1' })
+  })
+})
+
+describe('resume: Spela vidare (#167)', () => {
+  it('Sonos: bara kommandot resume', async () => {
+    expect(await resume('demo', cue, { config: { mode: 'sonos' } })).toEqual({ kind: 'sent', cue, requestId: 'r1' })
+    expect(mocked.sendPlayerRequest).toHaveBeenCalledWith('demo', { id: 'r1', action: 'resume', songId: 's2' })
+    expect(mockedSpotify.startSong).not.toHaveBeenCalled()
+  })
+
+  it('Spotify: fortsätter på kvällens enhet utan att starta om låten, och kvitterar', async () => {
+    expect(await resume('demo', cue, { config: { mode: 'spotify', spotifyDeviceId: 'mac' } })).toEqual({ kind: 'played', cue })
+    expect(mockedSpotify.resume).toHaveBeenCalledWith('mac')
+    expect(mockedSpotify.startSong).not.toHaveBeenCalled()
+    expect(mocked.writePlayerStatus).toHaveBeenCalledWith('demo', { state: 'playing', songId: 's2', requestId: 'r1' })
+  })
+
+  it('Manuellt: instruktion att fortsätta för hand; write används för samma update som live/quiz', async () => {
+    const write = vi.fn(() => Promise.resolve())
+    expect(await resume('demo', cue, { config: { mode: 'manual' }, write })).toEqual({
+      kind: 'manual',
+      cue,
+      instruction: 'Fortsätt låt 2 – Last Christmas där den pausades',
+    })
+    expect(write).toHaveBeenCalledWith({ id: 'r1', action: 'resume', songId: 's2' })
+  })
+
+  it('pausedSongId: låten som status säger är pausad', () => {
+    const request = { id: 'r1', action: 'pause' as const, songId: 's2', at: 1 }
+    expect(pausedSongId({ request, status: { state: 'paused', songId: 's2', requestId: 'r1' } })).toBe('s2')
+    expect(pausedSongId({ request, status: { state: 'playing', songId: 's2', requestId: 'r1' } })).toBeNull()
+    expect(pausedSongId({ request })).toBeNull()
   })
 })
 

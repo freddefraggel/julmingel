@@ -169,3 +169,15 @@ describe('yearAnswerStats', () => {
     expect(formatYearsOff(2)).toBe('2 år ifrån')
   })
 })
+
+describe('quizControl: Spela vidare (#167)', () => {
+  it('en pausad låt spelas vidare i stället för att börja om, men inte en annan låt', () => {
+    const plan = quizPlan(quizConfig)
+    const first = plan[0]!
+    const paused = quizControl(plan, { state: 'idle', qId: first.qId }, null, first.cue.songId)
+    expect(paused.primary).toMatchObject({ kind: 'resume', label: `Spela vidare · låt ${first.cue.number}` })
+    const other = quizControl(plan, { state: 'idle', qId: first.qId }, null, 'en-annan-låt')
+    expect(other.primary.kind).toBe('play')
+    expect(quizControl(plan, { state: 'idle', qId: first.qId }, null).primary.kind).toBe('play')
+  })
+})

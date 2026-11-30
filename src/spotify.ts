@@ -384,6 +384,11 @@ function ensurePosition(deviceId: string, uri: string, positionMs: number) {
   setTimeout(() => void check(), POSITION_POLL_MS)
 }
 
+/** Fortsätter en pausad låt där den stannade (play utan ny låt). */
+export async function resume(deviceId: string): Promise<void> {
+  await api(`/me/player/play?device_id=${encodeURIComponent(deviceId)}`, { method: 'PUT' })
+}
+
 export async function pause(deviceId: string): Promise<void> {
   await api(`/me/player/pause?device_id=${encodeURIComponent(deviceId)}`, { method: 'PUT' })
 }

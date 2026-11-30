@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { savePlayerConfig, subscribeServerTimeOffset } from '../data'
-import { pause, play, playerMode, songCues, status as playbackStatus, stop, type SongCue } from '../player'
+import { pause, pausedSongId, play, playerMode, resume, songCues, status as playbackStatus, stop, type SongCue } from '../player'
 import { isLoggedIn } from '../spotify'
 import type { EventConfig, LivePlayer, LiveState, PlayerConfig, PlayerMode, PlayerRequest } from '../types'
 import { Button } from '../ui'
@@ -113,6 +113,9 @@ export function PlayerMenu({ eventId, config, live }: Props) {
       if (request.action === 'play') {
         const cue = cueFor(request, songs)
         if (cue) await play(eventId, cue, { config: target, options: { positionMs: cue.startMs } })
+      } else if (request.action === 'resume') {
+        const cue = cueFor(request, songs)
+        if (cue) await resume(eventId, cue, { config: target })
       } else if (request.action === 'pause') await pause(eventId, target, request.songId)
       else await stop(eventId, target)
     } catch {
@@ -181,9 +184,15 @@ export function PlayerMenu({ eventId, config, live }: Props) {
           <div className="player-menu__now">
             <span className="muted">{nowCue ? `Låt ${nowCue.number}${nowCue.title ? ` – ${nowCue.title}` : ''}` : 'Ingen låt spelas'}</span>
             <div className="player-menu__actions">
-              <Button size="small" variant="secondary" disabled={busy || !nowCue} onClick={() => void pause(eventId, player, nowCue?.songId).catch(() => {})}>
-                Pausa
-              </Button>
+              {nowCue && pausedSongId(livePlayer) === nowCue.songId ? (
+                <Button size="small" variant="secondary" disabled={busy} onClick={() => void resume(eventId, nowCue, { config: player }).catch(() => {})}>
+                  Spela vidare
+                </Button>
+              ) : (
+                <Button size="small" variant="secondary" disabled={busy || !nowCue} onClick={() => void pause(eventId, player, nowCue?.songId).catch(() => {})}>
+                  Pausa
+                </Button>
+              )}
               <Button
                 size="small"
                 variant="secondary"

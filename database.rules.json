@@ -90,7 +90,7 @@
             "request": {
               ".validate": "newData.hasChildren(['id', 'action', 'at'])",
               "action": {
-                ".validate": "newData.val() === 'play' || newData.val() === 'pause' || newData.val() === 'stop'"
+                ".validate": "newData.val() === 'play' || newData.val() === 'pause' || newData.val() === 'resume' || newData.val() === 'stop'"
               }
             },
             "bridge": {

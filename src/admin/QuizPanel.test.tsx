@@ -366,3 +366,19 @@ describe('Musikquizet i Sonos-läget (#148)', () => {
     expect(mockedSpotify.pause).not.toHaveBeenCalled()
   })
 })
+
+describe('Spela vidare efter Pausa låten (#167)', () => {
+  it('en pausad låt: huvudknappen spelar vidare i stället för att börja om', async () => {
+    const sonosConfig: EventConfig = { ...config, player: { mode: 'sonos', sonosRoom: 'Tv-rum' } }
+    const request = { id: 'r0', action: 'pause' as const, songId: 's1', at: 1 }
+    const live: LiveState = {
+      stage: 'evening',
+      quiz: { state: 'idle', qId: 'q1' },
+      player: { request, status: { state: 'paused', songId: 's1', requestId: 'r0' } },
+    }
+    render(<QuizPanel eventId="demo" config={sonosConfig} live={live} guests={guests} disabled={false} save={save} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Spela vidare · låt 1' }))
+    await waitFor(() => expect(mocked.playSong).toHaveBeenCalledWith('demo', 's1', 'q1', { id: 'r1', action: 'resume', songId: 's1' }))
+    expect(mockedSpotify.startSong).not.toHaveBeenCalled()
+  })
+})

@@ -11,7 +11,7 @@ import {
   subscribeServerTimeOffset,
 } from '../data'
 import { quizTiming } from '../live'
-import { pause as pausePlayer, play, songLabel, status as playbackStatus, type PlayResult } from '../player'
+import { pause as pausePlayer, pausedSongId, play, resume, songLabel, status as playbackStatus, type PlayResult } from '../player'
 import { isChoiceQuestion, optionOf, type Answer, type AnswerValue, type EventConfig, type Guest, type LivePlayer, type LiveState } from '../types'
 import { Button, countryName, Flag } from '../ui'
 import {
@@ -85,7 +85,7 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
 
   const timing = quizTiming(live)
   const left = state === 'open' && timing ? secondsLeft(timing.openedAt, timing.durationMs, now + offset) : null
-  const control = quizControl(plan, quiz, left)
+  const control = quizControl(plan, quiz, left, pausedSongId(live?.player))
   const current = control.current
   const stats = answerStats(answers, guests)
   const guestCount = guests ? Object.keys(guests).length : 0
@@ -118,6 +118,17 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
       await save(async () => {
         setPlayback(
           await play(eventId, target.cue, {
+            config: config?.player,
+            write: (request) => playSong(eventId, target.cue.songId, target.qId, request),
+          }),
+        )
+      })
+    } else if (action.kind === 'resume') {
+      const target = action.target
+      // Spela vidare: samma låt fortsätter där den pausades, i samma update() som live/quiz.
+      await save(async () => {
+        setPlayback(
+          await resume(eventId, target.cue, {
             config: config?.player,
             write: (request) => playSong(eventId, target.cue.songId, target.qId, request),
           }),
