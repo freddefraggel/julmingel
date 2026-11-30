@@ -115,6 +115,11 @@ export function createSonos({ host, sid, sn, log = () => {} }) {
       }
       log(`Spelar i ${room} från ${Math.round(startMs / 1000)} s, volym ${volume}.`)
     },
+    /** Spelar rummet just nu? */
+    async isPlaying(room) {
+      const state = await (await coordinator(room)).getCurrentState()
+      return state === 'playing' || state === 'transitioning'
+    },
     /** Volymen i rummet, t.ex. när grundvolymen ändras medan en låt spelar. */
     async setVolume(room, volume) {
       await (await coordinator(room)).setVolume(Math.max(0, Math.min(100, Math.round(volume))))
