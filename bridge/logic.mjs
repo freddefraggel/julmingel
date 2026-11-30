@@ -20,6 +20,36 @@ export function decide(request, { handledId, statusRequestId, mode, serverNow })
   return 'run'
 }
 
+/** Emulatorns bryggkonto, som npm run dev skapar (scripts/seed-emulator.mjs). */
+export const EMULATOR_BRIDGE = { email: 'brygga@julmingel.test', password: 'julmingel' }
+
+/**
+ * Bryggans inställningar från bridge/.env och kommandoraden (#159), så att
+ * ingenting behöver ändras i .env för att byta kväll eller köra mot emulatorn:
+ *
+ *   --emulator      emulatorn med emulatorns bryggkonto; kvällen blir testkvall om inget annat anges
+ *   --event <id>    kvällen, före EVENT_ID i .env
+ *
+ * FIREBASE_EMULATOR=true i .env (eller miljön) fungerar som förut.
+ */
+export function bridgeSettings(env, argv = []) {
+  const flag = (name) => argv.includes(`--${name}`)
+  const value = (name) => {
+    const i = argv.indexOf(`--${name}`)
+    if (i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--')) return argv[i + 1]
+    const eq = argv.find((a) => a.startsWith(`--${name}=`))
+    return eq ? eq.slice(name.length + 3) : undefined
+  }
+  const emulatorFlag = flag('emulator')
+  const emulator = emulatorFlag || env.FIREBASE_EMULATOR === 'true'
+  // Med --emulator gäller emulatorns konto och testkvällen, så att inget i .env (riktiga databasen) behöver ändras.
+  const account = emulatorFlag
+    ? EMULATOR_BRIDGE
+    : { email: env.BRIDGE_EMAIL ?? (emulator ? EMULATOR_BRIDGE.email : undefined), password: env.BRIDGE_PASSWORD ?? (emulator ? EMULATOR_BRIDGE.password : undefined) }
+  const defaultEvent = emulatorFlag ? 'testkvall' : (env.EVENT_ID ?? (emulator ? 'testkvall' : undefined))
+  return { emulator, eventId: value('event') ?? defaultEvent, ...account }
+}
+
 /** Läser en .env-fil: KEY=VALUE per rad, # för kommentarer, valfria citattecken. */
 export function parseEnv(text) {
   const env = {}

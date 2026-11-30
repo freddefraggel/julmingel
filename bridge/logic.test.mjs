@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { decide, fadeSteps, MAX_AGE_MS, parseEnv, sonosSpotifyMetadata, sonosSpotifyUri } from './logic.mjs'
+import { bridgeSettings, decide, EMULATOR_BRIDGE, fadeSteps, MAX_AGE_MS, parseEnv, sonosSpotifyMetadata, sonosSpotifyUri } from './logic.mjs'
 
 const now = 1_000_000
 const request = { id: 'r1', action: 'play', songId: 's1', startMs: 45_000, at: now - 1_000 }
@@ -64,5 +64,31 @@ describe('fadeSteps: uppton på ungefär 1 s', () => {
     expect(fadeSteps(20)).toEqual([4, 8, 12, 16, 20])
     expect(fadeSteps(0)).toEqual([0, 0, 0, 0, 0])
     expect(fadeSteps(150)).toEqual([20, 40, 60, 80, 100])
+  })
+})
+
+describe('bridgeSettings: kväll och databas väljs i kommandot (#159)', () => {
+  const env = { EVENT_ID: 'glogg2026', BRIDGE_EMAIL: 'brygga@glogg.se', BRIDGE_PASSWORD: 'hemligt', FIREBASE_EMULATOR: 'false' }
+
+  it('utan flaggor: riktiga databasen med .env som förut', () => {
+    expect(bridgeSettings(env, [])).toEqual({ emulator: false, eventId: 'glogg2026', email: 'brygga@glogg.se', password: 'hemligt' })
+  })
+
+  it('--event väljer kväll utan att ändra .env', () => {
+    expect(bridgeSettings(env, ['--event', 'testkvall']).eventId).toBe('testkvall')
+    expect(bridgeSettings(env, ['--event=testkvall']).eventId).toBe('testkvall')
+  })
+
+  it('--emulator: emulatorns bryggkonto och testkvall, oavsett .env', () => {
+    expect(bridgeSettings(env, ['--emulator'])).toEqual({ emulator: true, eventId: 'testkvall', ...EMULATOR_BRIDGE })
+    expect(bridgeSettings(env, ['--emulator', '--event', 'demo']).eventId).toBe('demo')
+  })
+
+  it('FIREBASE_EMULATOR=true i .env fungerar som förut, med kontot i .env', () => {
+    expect(bridgeSettings({ ...env, FIREBASE_EMULATOR: 'true' }, [])).toEqual({ emulator: true, eventId: 'glogg2026', email: 'brygga@glogg.se', password: 'hemligt' })
+  })
+
+  it('utan kväll säger bryggan till', () => {
+    expect(bridgeSettings({}, []).eventId).toBeUndefined()
   })
 })

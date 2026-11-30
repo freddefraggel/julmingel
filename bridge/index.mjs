@@ -7,7 +7,7 @@ import { readFileSync, existsSync } from 'node:fs'
 import { initializeApp } from 'firebase/app'
 import { connectAuthEmulator, getAuth, signInWithEmailAndPassword } from 'firebase/auth'
 import { connectDatabaseEmulator, getDatabase, onDisconnect, onValue, ref, serverTimestamp, set, update } from 'firebase/database'
-import { decide, parseEnv } from './logic.mjs'
+import { bridgeSettings, decide, parseEnv } from './logic.mjs'
 import { createSonos } from './sonos.mjs'
 
 const envFile = new URL('./.env', import.meta.url)
@@ -20,8 +20,17 @@ const need = (key) => {
   return env[key]
 }
 
-const EVENT_ID = need('EVENT_ID')
-const emulator = env.FIREBASE_EMULATOR === 'true'
+const settings = bridgeSettings(env, process.argv.slice(2))
+const emulator = settings.emulator
+if (!settings.eventId) {
+  console.error('Ange kvällen: npm run bridge -- --event glogg2026, eller EVENT_ID i bridge/.env.')
+  process.exit(1)
+}
+const EVENT_ID = settings.eventId
+if (!settings.email || !settings.password) {
+  console.error('Saknar BRIDGE_EMAIL och BRIDGE_PASSWORD i bridge/.env (bryggans konto, se bridge/.env.example).')
+  process.exit(1)
+}
 const PROJECT = emulator ? 'demo-glogg-mingel' : need('FIREBASE_PROJECT_ID')
 const app = initializeApp(
   emulator
@@ -48,7 +57,7 @@ const event = (path) => ref(db, `events/${EVENT_ID}/${path}`)
 
 const sonos = createSonos({ host: env.SONOS_HOST || undefined, sid: env.SONOS_SPOTIFY_SID, sn: env.SONOS_SPOTIFY_SN, log })
 
-await signInWithEmailAndPassword(auth, need('BRIDGE_EMAIL'), need('BRIDGE_PASSWORD'))
+await signInWithEmailAndPassword(auth, settings.email, settings.password)
 log(`Inloggad som brygga för kvällen ${EVENT_ID}${emulator ? ' (emulatorn)' : ''}.`)
 
 // Läget och uppgifterna som bryggan behöver.
