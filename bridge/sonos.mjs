@@ -1,8 +1,17 @@
 // Sonos över det lokala nätet med paketet `sonos` (npm, MIT).
 import { DeviceDiscovery, Sonos } from 'sonos'
-import { sonosSpotifyMetadata, sonosSpotifyUri, fadeSteps } from './logic.mjs'
+import { fadeSteps, NOTHING_PLAYING, sonosSpotifyMetadata, sonosSpotifyUri, upnpErrorCode } from './logic.mjs'
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** Kör en paus eller ett stopp; 701 (inget att pausa eller stoppa) räknas som klart. */
+async function quiet(action) {
+  try {
+    await action()
+  } catch (e) {
+    if (upnpErrorCode(e?.message) !== NOTHING_PLAYING) throw e
+  }
+}
 
 /** Väntar tills enheten spelar, högst 8 s. */
 async function waitForPlaying(device, message) {
@@ -106,11 +115,16 @@ export function createSonos({ host, sid, sn, log = () => {} }) {
       }
       log(`Spelar i ${room} från ${Math.round(startMs / 1000)} s, volym ${volume}.`)
     },
+    /** Volymen i rummet, t.ex. när grundvolymen ändras medan en låt spelar. */
+    async setVolume(room, volume) {
+      await (await coordinator(room)).setVolume(Math.max(0, Math.min(100, Math.round(volume))))
+    },
+    /** Pausar rummet. Spelar inget där är det redan som det ska (Sonos svarar 701), och inget fel. */
     async pause(room) {
-      await (await coordinator(room)).pause()
+      await quiet(() => coordinator(room).then((d) => d.pause()))
     },
     async stop(room) {
-      await (await coordinator(room)).stop()
+      await quiet(() => coordinator(room).then((d) => d.stop()))
     },
   }
 }

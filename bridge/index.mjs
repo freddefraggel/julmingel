@@ -7,7 +7,7 @@ import { readFileSync, existsSync } from 'node:fs'
 import { initializeApp } from 'firebase/app'
 import { connectAuthEmulator, getAuth, signInWithEmailAndPassword } from 'firebase/auth'
 import { connectDatabaseEmulator, getDatabase, onDisconnect, onValue, ref, serverTimestamp, set, update } from 'firebase/database'
-import { bridgeSettings, decide, parseEnv } from './logic.mjs'
+import { bridgeSettings, decide, parseEnv, sonosErrorText } from './logic.mjs'
 import { createSonos } from './sonos.mjs'
 
 const envFile = new URL('./.env', import.meta.url)
@@ -66,8 +66,25 @@ let player = {}
 let songs = {}
 let statusRequestId = null
 let handledId = null
+// Rummet där senaste låten startade. Byte av rum gäller från nästa Spela låt (#163):
+// pausa, stoppa och volym går till rummet där låten faktiskt spelar.
+let playingRoom = null
+let playing = false
+// Medan ett kommando körs (t.ex. uppton) ändras inte volymen utifrån.
+let busy = false
 onValue(ref(db, '.info/serverTimeOffset'), (s) => (offset = s.val() ?? 0))
-onValue(event('config/player'), (s) => (player = s.val() ?? {}))
+onValue(event('config/player'), (s) => {
+  const next = s.val() ?? {}
+  const changed = typeof next.volume === 'number' && next.volume !== player.volume
+  player = next
+  // Grundvolymen ändras medan en låt spelar: ändra volymen i rummet där den spelar (#163).
+  if (changed && next.mode === 'sonos' && playingRoom && playing && !busy) {
+    void sonos
+      .setVolume(playingRoom, next.volume)
+      .then(() => log(`Volym ${next.volume} i ${playingRoom}.`))
+      .catch((e) => log('Kunde inte ändra volymen:', e.message))
+  }
+})
 onValue(event('config/songs'), (s) => (songs = s.val() ?? {}))
 onValue(event('live/player/status'), (s) => (statusRequestId = s.val()?.requestId ?? null))
 
@@ -103,8 +120,18 @@ onValue(event('live/player/request'), (snapshot) => {
   queue = queue.then(() => run(request)).catch((e) => log('Fel i kommandot:', e.message))
 })
 
+
 async function run(request) {
-  const room = player.sonosRoom
+  busy = true
+  try {
+    await execute(request)
+  } finally {
+    busy = false
+  }
+}
+
+async function execute(request) {
+  const room = request.action === 'play' ? player.sonosRoom : (playingRoom ?? player.sonosRoom)
   const song = request.songId ? songs[request.songId] : null
   log(`Kör ${request.action}${song ? ` ${song.title ?? request.songId}` : ''} i ${room ?? '?'}.`)
   let status
@@ -115,17 +142,24 @@ async function run(request) {
       const spotifyUri = request.spotifyUri ?? song?.spotifyUri
       if (!spotifyUri) throw new Error('Hittar inte låten i kvällens låtlista.')
       await sonos.play({ room, spotifyUri, startMs: request.startMs ?? song?.startMs ?? 0, volume: player.volume ?? 20 })
+      playingRoom = room
+      playing = true
       status = { state: 'playing', songId: request.songId ?? null }
     } else if (request.action === 'pause') {
       await sonos.pause(room)
+      // Pausad låt: rummet gäller fortfarande för paus och stopp, men volymen följer inte reglaget.
+      playing = false
       status = { state: 'paused', songId: request.songId ?? null }
     } else {
       await sonos.stop(room)
+      playingRoom = null
+      playing = false
       status = { state: 'stopped', songId: null }
     }
   } catch (e) {
-    log('Fel:', e.message)
-    status = { state: 'error', songId: request.songId ?? null, error: e.message }
+    const text = sonosErrorText(e.message)
+    log('Fel:', text)
+    status = { state: 'error', songId: request.songId ?? null, error: text }
   }
   // Firebase tar inte emot undefined; tomma fält skrivs inte.
   const value = Object.fromEntries(Object.entries({ ...status, requestId: request.id }).filter(([, v]) => v !== undefined && v !== null))

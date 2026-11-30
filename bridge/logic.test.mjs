@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bridgeSettings, decide, EMULATOR_BRIDGE, fadeSteps, MAX_AGE_MS, parseEnv, sonosSpotifyMetadata, sonosSpotifyUri } from './logic.mjs'
+import { bridgeSettings, decide, EMULATOR_BRIDGE, sonosErrorText, upnpErrorCode, fadeSteps, MAX_AGE_MS, parseEnv, sonosSpotifyMetadata, sonosSpotifyUri } from './logic.mjs'
 
 const now = 1_000_000
 const request = { id: 'r1', action: 'play', songId: 's1', startMs: 45_000, at: now - 1_000 }
@@ -90,5 +90,22 @@ describe('bridgeSettings: kväll och databas väljs i kommandot (#159)', () => {
 
   it('utan kväll säger bryggan till', () => {
     expect(bridgeSettings({}, []).eventId).toBeUndefined()
+  })
+})
+
+describe('Sonos-fel som begriplig text (#163)', () => {
+  const soap = (code) =>
+    `upnp: statusCode 500 & upnpErrorCode <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>UPnPError</faultstring><detail><UPnPError xmlns="urn:schemas-upnp-org:control-1-0"><errorCode>${code}</errorCode></UPnPError></detail></s:Fault></s:Body></s:Envelope>`
+
+  it('läser UPnP-koden ur Sonos råa svar', () => {
+    expect(upnpErrorCode(soap(701))).toBe(701)
+    expect(upnpErrorCode('Hittar inget Sonos-rum som heter Garaget.')).toBeNull()
+  })
+
+  it('kända koder får svensk text, okända en kod, och vanliga fel står kvar', () => {
+    expect(sonosErrorText(soap(701))).toBe('Det går inte just nu – inget spelar i rummet.')
+    expect(sonosErrorText(soap(712))).toBe('Sonos-fel (kod 712).')
+    expect(sonosErrorText('Hittar inget Sonos-rum som heter Garaget.')).toBe('Hittar inget Sonos-rum som heter Garaget.')
+    expect(sonosErrorText(soap(701))).not.toContain('<')
   })
 })
