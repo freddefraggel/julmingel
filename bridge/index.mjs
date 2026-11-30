@@ -69,22 +69,35 @@ let handledId = null
 // Rummet där senaste låten startade. Byte av rum gäller från nästa Spela låt (#163):
 // pausa, stoppa och volym går till rummet där låten faktiskt spelar.
 let playingRoom = null
-let playing = false
 // Medan ett kommando körs (t.ex. uppton) ändras inte volymen utifrån.
 let busy = false
 onValue(ref(db, '.info/serverTimeOffset'), (s) => (offset = s.val() ?? 0))
+let playerLoaded = false
 onValue(event('config/player'), (s) => {
   const next = s.val() ?? {}
-  const changed = typeof next.volume === 'number' && next.volume !== player.volume
+  // Första värdet vid start är ingen ändring: bryggan rör inte volymen bara för att den startar.
+  const changed = playerLoaded && typeof next.volume === 'number' && next.volume !== player.volume
+  playerLoaded = true
   player = next
-  // Grundvolymen ändras medan en låt spelar: ändra volymen i rummet där den spelar (#163).
-  if (changed && next.mode === 'sonos' && playingRoom && playing && !busy) {
-    void sonos
-      .setVolume(playingRoom, next.volume)
-      .then(() => log(`Volym ${next.volume} i ${playingRoom}.`))
-      .catch((e) => log('Kunde inte ändra volymen:', e.message))
-  }
+  if (changed && next.mode === 'sonos' && !busy) void followVolume(next.volume)
 })
+
+/**
+ * Grundvolymen ändras medan en låt spelar: ändra volymen i rummet där den
+ * spelar (#163). Efter en omstart vet bryggan inte det, och tar då det valda
+ * rummet (#165). Volymen ändras bara i ett rum som faktiskt spelar.
+ */
+async function followVolume(volume) {
+  const room = playingRoom ?? player.sonosRoom
+  if (!room) return
+  try {
+    if (!(await sonos.isPlaying(room))) return
+    await sonos.setVolume(room, volume)
+    log(`Volym ${volume} i ${room}.`)
+  } catch (e) {
+    log('Kunde inte ändra volymen:', e.message)
+  }
+}
 onValue(event('config/songs'), (s) => (songs = s.val() ?? {}))
 onValue(event('live/player/status'), (s) => (statusRequestId = s.val()?.requestId ?? null))
 
@@ -143,17 +156,14 @@ async function execute(request) {
       if (!spotifyUri) throw new Error('Hittar inte låten i kvällens låtlista.')
       await sonos.play({ room, spotifyUri, startMs: request.startMs ?? song?.startMs ?? 0, volume: player.volume ?? 20 })
       playingRoom = room
-      playing = true
       status = { state: 'playing', songId: request.songId ?? null }
     } else if (request.action === 'pause') {
       await sonos.pause(room)
-      // Pausad låt: rummet gäller fortfarande för paus och stopp, men volymen följer inte reglaget.
-      playing = false
+      // Pausad låt: rummet gäller fortfarande för paus och stopp; volymen följer bara när rummet spelar.
       status = { state: 'paused', songId: request.songId ?? null }
     } else {
       await sonos.stop(room)
       playingRoom = null
-      playing = false
       status = { state: 'stopped', songId: null }
     }
   } catch (e) {
