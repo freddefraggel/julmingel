@@ -20,6 +20,34 @@ export function decide(request, { handledId, statusRequestId, mode, serverNow })
   return 'run'
 }
 
+/** UPnP-felkoden i ett Sonos-fel (t.ex. 701), eller null. */
+export function upnpErrorCode(message) {
+  const code = /<errorCode>(\d+)<\/errorCode>/.exec(String(message ?? ''))?.[1]
+  return code ? Number(code) : null
+}
+
+/** 701 betyder att övergången inte går just nu, t.ex. pausa ett rum där inget spelar. */
+export const NOTHING_PLAYING = 701
+
+const UPNP_TEXT = {
+  701: 'Det går inte just nu – inget spelar i rummet.',
+  714: 'Sonos hittar inte låten. Är Spotify kopplat i Sonos-appen, och stämmer sid och sn i bridge/.env?',
+  800: 'Sonos är upptaget. Försök igen.',
+  804: 'Sonos hittar inte låten via Spotify.',
+}
+
+/**
+ * Ett Sonos-fel som begriplig text i live/player/status (#163), i stället för
+ * Sonos råa SOAP-svar. Okända koder blir ”Sonos-fel (kod 712).”
+ */
+export function sonosErrorText(message) {
+  const text = String(message ?? '')
+  const code = upnpErrorCode(text)
+  if (code !== null) return UPNP_TEXT[code] ?? `Sonos-fel (kod ${code}).`
+  if (/<s:Envelope|upnp/i.test(text)) return 'Sonos svarade med ett fel.'
+  return text.length > 200 ? `${text.slice(0, 200)}…` : text
+}
+
 /** Emulatorns bryggkonto, som npm run dev skapar (scripts/seed-emulator.mjs). */
 export const EMULATOR_BRIDGE = { email: 'brygga@julmingel.test', password: 'julmingel' }
 
