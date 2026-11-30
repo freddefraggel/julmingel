@@ -128,3 +128,15 @@ describe('uppspelningsmenyn', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
+
+describe('Pausa blir Spela vidare (#167)', () => {
+  it('när låten är pausad visar menyn Spela vidare, som fortsätter låten', async () => {
+    const request = { id: 'r1', action: 'pause' as const, songId: 's2', at: NOW - 1_000 }
+    renderMenu(config({ mode: 'sonos', sonosRoom: 'Tv-rum' }), { bridge: online, request, status: { state: 'paused', songId: 's2', requestId: 'r1' } }, 's2')
+    fireEvent.click(screen.getByRole('button', { name: /Sonos · Tv-rum · pausad/ }))
+    const menu = screen.getByRole('dialog', { name: 'Uppspelning' })
+    expect(within(menu).queryByRole('button', { name: 'Pausa' })).not.toBeInTheDocument()
+    fireEvent.click(within(menu).getByRole('button', { name: 'Spela vidare' }))
+    await waitFor(() => expect(mocked.sendPlayerRequest).toHaveBeenCalledWith('demo', { id: 'r2', action: 'resume', songId: 's2' }))
+  })
+})

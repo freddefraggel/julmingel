@@ -157,6 +157,10 @@ async function execute(request) {
       await sonos.play({ room, spotifyUri, startMs: request.startMs ?? song?.startMs ?? 0, volume: player.volume ?? 20 })
       playingRoom = room
       status = { state: 'playing', songId: request.songId ?? null }
+    } else if (request.action === 'resume') {
+      await sonos.resume(room)
+      playingRoom = room
+      status = { state: 'playing', songId: request.songId ?? null }
     } else if (request.action === 'pause') {
       await sonos.pause(room)
       // Pausad låt: rummet gäller fortfarande för paus och stopp; volymen följer bara när rummet spelar.

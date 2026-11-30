@@ -848,6 +848,10 @@ describe('Sonos-bryggan och uppspelningen (#145)', () => {
     await assertSucceeds(set(ref(db('admin'), `${E}/live/player/bridge`), { online: false }))
   })
 
+  it('admin skickar resume (Spela vidare, #167)', async () => {
+    await assertSucceeds(set(ref(db('admin'), `${E}/live/player/request`), { id: 'r6', action: 'resume', songId: 's1', at: serverTimestamp() }))
+  })
+
   it('ogiltiga värden nekas även för admin', async () => {
     await assertFails(set(ref(db('admin'), `${E}/config/player/mode`), 'kassett'))
     await assertFails(set(ref(db('admin'), `${E}/config/player/volume`), 120))

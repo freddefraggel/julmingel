@@ -17,6 +17,7 @@ import {
   isLoggedIn,
   manualInstruction,
   pause as spotifyPause,
+  resume as spotifyResume,
   startSong,
   type SongCue,
   type StartOptions,
@@ -76,7 +77,38 @@ export async function play(eventId: string, cue: SongCue, { config, options, wri
   return result
 }
 
-/** Pausar låten. Quizet fortsätter med samma låt när admin trycker på Spela låt igen. */
+/**
+ * Spela vidare (#167): fortsätter en pausad låt där den stannade, utan att
+ * starta om den. Som play skickar Spela låt i quizet med `write`, så att
+ * live/quiz och kommandot skrivs i samma update().
+ */
+export async function resume(eventId: string, cue: SongCue, { config, write }: Omit<PlayOptions, 'options'>): Promise<PlayResult> {
+  const mode = playerMode(config)
+  const request = { id: newPlayerRequestId(eventId), action: 'resume' as const, songId: cue.songId }
+  await (write ?? ((r) => sendPlayerRequest(eventId, r)))(request)
+  if (mode === 'sonos') return { kind: 'sent', cue, requestId: request.id }
+  const title = cue.title ? ` – ${cue.title}` : ''
+  if (mode === 'manual') return { kind: 'manual', cue, instruction: `Fortsätt låt ${cue.number}${title} där den pausades` }
+  const deviceId = config?.spotifyDeviceId ?? getDeviceId()
+  try {
+    if (!isLoggedIn() || !deviceId) throw new Error(!isLoggedIn() ? 'Inte inloggad mot Spotify.' : 'Ingen Spotify-enhet vald.')
+    await spotifyResume(deviceId)
+    await writePlayerStatus(eventId, { state: 'playing', songId: cue.songId, requestId: request.id }).catch(() => {})
+    return { kind: 'played', cue }
+  } catch (e) {
+    const reason = e instanceof Error ? e.message : 'Spotify svarade inte.'
+    await writePlayerStatus(eventId, { state: 'error', songId: cue.songId, requestId: request.id, error: reason }).catch(() => {})
+    return { kind: 'manual', cue, instruction: `Fortsätt låt ${cue.number}${title} där den pausades`, reason }
+  }
+}
+
+/** Låten som är pausad (live/player/status), eller null. Då kan den spelas vidare i stället för att börja om. */
+export function pausedSongId(live: LivePlayer | null | undefined): string | null {
+  const current = status(live)
+  return current.kind === 'done' && current.status.state === 'paused' ? (current.status.songId ?? null) : null
+}
+
+/** Pausar låten. Spela vidare fortsätter där den stannade. */
 export function pause(eventId: string, config: PlayerConfig | null | undefined, songId?: string): Promise<void> {
   return command(eventId, config, 'pause', songId)
 }

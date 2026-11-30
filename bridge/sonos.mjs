@@ -124,6 +124,12 @@ export function createSonos({ host, sid, sn, log = () => {} }) {
     async setVolume(room, volume) {
       await (await coordinator(room)).setVolume(Math.max(0, Math.min(100, Math.round(volume))))
     },
+    /** Spela vidare (#167): fortsätter det som står pausat i rummet, utan ny kö eller hopp. */
+    async resume(room) {
+      const device = await coordinator(room)
+      await device.play()
+      await waitForPlaying(device, 'Sonos spelade inte vidare.')
+    },
     /** Pausar rummet. Spelar inget där är det redan som det ska (Sonos svarar 701), och inget fel. */
     async pause(room) {
       await quiet(() => coordinator(room).then((d) => d.pause()))
