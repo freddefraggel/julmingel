@@ -136,6 +136,17 @@ describe('Gissa glöggen', () => {
     expect(rows).toEqual(['1RödRätt', '2PortvinRätt: VitFel', '3VitRätt: PortvinFel'])
   })
 
+  it('glögg för glögg: bara avslöjade nummer får Rätt/Fel, och rubriken räknar hittills', () => {
+    renderGuess()
+    act(() => pushGuess({ map: { '1': 'ga', '2': 'gc', '3': 'gb' }, locked: true }))
+    act(() => pushReveal({ numbers: { vanlig: { '1': 'ga' } } }))
+    expect(screen.getByRole('heading', { name: '1 av 1 rätt hittills' })).toBeInTheDocument()
+    expect(screen.getByText(/1 av 3 klara/)).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem').map((r) => r.textContent)).toEqual(['1RödRätt', '2Portvin', '3Vit'])
+    act(() => pushReveal({ numbers: { vanlig: { '1': 'ga', '2': 'gb' } } }))
+    expect(screen.getByRole('heading', { name: '1 av 2 rätt hittills' })).toBeInTheDocument()
+  })
+
   it('går inte att ändra utanför gissningsfasen', () => {
     renderGuess(false)
     expect(screen.getByText('Gissningen är stängd.')).toBeInTheDocument()
