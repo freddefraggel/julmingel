@@ -11,7 +11,10 @@ import type {
   GuestRatings,
   LeaderboardEntry,
   QuestionTiming,
+  ThreadAnswer,
+  ThreadGrade,
 } from './types'
+import { lockBonus } from './thread'
 
 /** qId → när frågan öppnades och hur länge den var öppen, från `secret/quizTimes`. */
 export type QuizConfig = Record<string, QuestionTiming>
@@ -159,4 +162,20 @@ export function gloggOfEvening(
     if (best) result[cls] = best
   }
   return result
+}
+
+/**
+ * Röd tråd (#171): poängen för en gäst. Rätt 4 p, plus låsbonusen
+ * min(3, N − playedAtLock) om gästen låste; Delvis 2 p; Fel eller inget svar 0 p.
+ * Tråden ger inga stjärnor.
+ */
+export function threadPoints(
+  grade: ThreadGrade | null | undefined,
+  answer: Pick<ThreadAnswer, 'locked' | 'playedAtLock'> | null | undefined,
+  total: number,
+): { points: number; bonus: number } {
+  if (grade === 'partial') return { points: 2, bonus: 0 }
+  if (grade !== 'right') return { points: 0, bonus: 0 }
+  const bonus = answer?.locked ? lockBonus(total, answer.playedAtLock) : 0
+  return { points: 4 + bonus, bonus }
 }
