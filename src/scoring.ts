@@ -10,11 +10,13 @@ import type {
   GuestClass,
   GuestRatings,
   LeaderboardEntry,
+  EventConfig,
   QuestionTiming,
   ThreadAnswer,
   ThreadGrade,
+  ThreadResult,
 } from './types'
-import { lockBonus } from './thread'
+import { lockBonus, threadGradeKey, threadSongIds } from './thread'
 
 /** qId → när frågan öppnades och hur länge den var öppen, från `secret/quizTimes`. */
 export type QuizConfig = Record<string, QuestionTiming>
@@ -78,12 +80,15 @@ export function maxPointsFor(correct: AnswerValue): number {
  *   att finnas bland gästerna (t.ex. borttagen dubblett) räknas inte.
  * - Frågor utan facit eller utan tidpunkt hoppas över. Frågetypen syns på
  *   facit: ett heltal är ett årtal, en bokstav är A–D.
+ * - Röd tråd (#179), valfri: trådpoängen enligt `threadResults` läggs till
+ *   `points` men ger inga stjärnor. Utan `thread` blir listan som förut.
  */
 export function score(
   answers: Record<string, Record<string, Answer>> | undefined,
   correct: Record<string, AnswerValue> | undefined,
   quizConfig: QuizConfig,
   guests: Record<string, Pick<Guest, 'name'>> | undefined,
+  thread?: ThreadScoreInput,
 ): ScoreRow[] {
   const totals = new Map<string, { points: number; stars: number }>()
   for (const uid of Object.keys(guests ?? {})) totals.set(uid, { points: 0, stars: 0 })
@@ -99,6 +104,12 @@ export function score(
       if (points === 0) continue
       total.points += points
       total.stars += starsFor(answer.at, timing)
+    }
+  }
+
+  if (thread) {
+    for (const [uid, result] of Object.entries(threadResults(thread, guests))) {
+      totals.get(uid)!.points += result.points
     }
   }
 
@@ -178,4 +189,46 @@ export function threadPoints(
   if (grade !== 'right') return { points: 0, bonus: 0 }
   const bonus = answer?.locked ? lockBonus(total, answer.playedAtLock) : 0
   return { points: 4 + bonus, bonus }
+}
+
+/**
+ * Röd tråd till `score()` (#179): antalet trådlåtar N, gästernas svar
+ * (`threadAnswers`) och rättningen (`secret/threadGrades`).
+ */
+export type ThreadScoreInput = {
+  total: number
+  answers: Record<string, ThreadAnswer> | null | undefined
+  grades: Record<string, ThreadGrade> | null | undefined
+}
+
+/**
+ * Indata till `score()` för ett event med tråd, eller undefined om eventet
+ * saknar tråd. N är antalet trådlåtar enligt `threadSongIds`.
+ */
+export function threadScoreInput(
+  config: Pick<EventConfig, 'songs' | 'thread'> | null | undefined,
+  answers: Record<string, ThreadAnswer> | null | undefined,
+  grades: Record<string, ThreadGrade> | null | undefined,
+): ThreadScoreInput | undefined {
+  const total = threadSongIds(config).length
+  return total > 0 ? { total, answers, grades } : undefined
+}
+
+/**
+ * Röd tråd per gäst (#179), i formen för `results/thread`. Gästens svarsgrupp
+ * hittas med `threadGradeKey`; inget svar eller en grupp som inte är rättad
+ * räknas som Fel. Bara gäster i `guests` kommer med.
+ */
+export function threadResults(
+  thread: ThreadScoreInput,
+  guests: Record<string, unknown> | null | undefined,
+): Record<string, ThreadResult> {
+  const result: Record<string, ThreadResult> = {}
+  for (const uid of Object.keys(guests ?? {})) {
+    const answer = thread.answers?.[uid]
+    const grade: ThreadGrade = (answer && thread.grades?.[threadGradeKey(answer.text)]) || 'wrong'
+    const { points, bonus } = threadPoints(grade, answer, thread.total)
+    result[uid] = { grade, bonus, points }
+  }
+  return result
 }
