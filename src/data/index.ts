@@ -41,7 +41,7 @@ export {
   type Preparation,
 } from './prepare'
 export { setTasting, setTastingOpen, subscribeAllRatings, subscribeNumbers } from './tasting'
-export { revealNumbers, saveGuess, subscribeAllGuesses, subscribeOwnGuess } from './guesses'
+export { revealNumber, revealNumbers, saveGuess, subscribeAllGuesses, subscribeOwnGuess } from './guesses'
 export { loadResultsInput, subscribeResults, writeResults, type ResultsInput } from './results'
 export { createEvent, eventExists, subscribeEventIndex, touchEventIndex } from './events'
 export { saveNote, subscribeNotes } from './notes'

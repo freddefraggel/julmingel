@@ -97,9 +97,20 @@ export function Guess({ eventId, uid, config, guestClass, guessOpen, notes = {},
         {score ? (
           <>
             <span className="chip chip--green guess__badge">Facit</span>
-            <h1>
-              Du gissade {score.right} av {score.total} rätt
-            </h1>
+            {score.total < numbers.length ? (
+              <>
+                <h1>
+                  {score.right} av {score.total} rätt hittills
+                </h1>
+                <p className="muted">
+                  Glöggerna avslöjas en i taget – {score.total} av {numbers.length} klara.
+                </p>
+              </>
+            ) : (
+              <h1>
+                Du gissade {score.right} av {score.total} rätt
+              </h1>
+            )}
           </>
         ) : (
           <>
@@ -123,7 +134,7 @@ export function Guess({ eventId, uid, config, guestClass, guessOpen, notes = {},
           {numbers.map((n) => {
             const gId = map[n]
             const name = nameOf(gId)
-            const right = revealed ? revealed[n] === gId : null
+            const right = revealed?.[n] ? revealed[n] === gId : null
             const content = (
               <>
                 <span className="guess-row__number">{n}</span>
