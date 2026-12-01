@@ -1,0 +1,149 @@
+/* Röd tråd-frågan (#176), artboard TradFragan.dc.html i canvasen Röd tråd. */
+.thread-layer__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.thread-layer__eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-red);
+}
+
+.thread-layer__title {
+  margin: 8px 0 0;
+  font-family: var(--font-heading);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.12;
+}
+
+.thread-layer__lead {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--color-text-muted);
+}
+
+.thread-layer__medley {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.thread-layer__medley > span:last-child {
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+}
+
+.thread-layer__medley strong {
+  font-weight: 800;
+}
+
+.thread-layer__note {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-pill);
+  background: var(--color-red);
+  color: var(--color-text);
+}
+
+.thread-layer__label {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.thread-layer__input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 14px 16px;
+  resize: none;
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+.thread-layer__input:focus {
+  outline: none;
+  border-color: var(--color-gold);
+}
+
+.thread-layer__saved {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.thread-layer__locked {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 2px solid var(--color-surface-2);
+  border-radius: var(--radius-lg);
+  font-size: 14px;
+}
+
+.thread-layer__locked-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-green);
+}
+
+.thread-layer__locked-text {
+  font-family: var(--font-heading);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.thread-layer__gold {
+  color: var(--color-gold);
+}
+
+.thread-layer__points {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: auto;
+}
+
+.thread-layer__points > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 8px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-size: 12px;
+}
+
+.thread-layer__points strong {
+  font-family: var(--font-heading);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--color-gold);
+}

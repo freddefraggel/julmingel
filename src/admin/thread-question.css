@@ -1,0 +1,101 @@
+/* Tråd-frågan pågår (#176), artboard AdminLive.dc.html i canvasen Röd tråd. */
+.thread-question {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.thread-question__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.thread-question__head .eyebrow {
+  color: var(--color-rose);
+}
+
+.thread-question__title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 0;
+  font-family: var(--font-heading);
+  font-size: 30px;
+  font-weight: 700;
+}
+
+.thread-question__title svg {
+  flex: none;
+  color: var(--color-red);
+}
+
+.thread-question__clock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  text-align: right;
+}
+
+.thread-question__clock strong {
+  font-family: var(--font-heading);
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--color-gold);
+}
+
+.thread-question__clock .muted {
+  font-size: 13px;
+}
+
+.thread-question__stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thread-question__stats li {
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.thread-question__stats .muted {
+  font-size: 13px;
+}
+
+.thread-question__count {
+  font-family: var(--font-heading);
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.thread-question__count--locked {
+  color: var(--color-green);
+}
+
+.thread-question__count--written {
+  color: var(--color-gold);
+}
+
+.thread-question__note {
+  margin: 0;
+  font-size: 14px;
+}
+
+.thread-question__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+}

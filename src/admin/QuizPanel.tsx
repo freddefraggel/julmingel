@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   closeQuestion,
   openQuestion,
+  openThreadQuestion,
   playSong,
   setAnsweredCount,
   setQuizIdle,
@@ -11,6 +12,7 @@ import {
   subscribeServerTimeOffset,
 } from '../data'
 import { quizTiming } from '../live'
+import { startMedley } from '../medley'
 import { playedAfter, threadPosition } from '../thread'
 import { pause as pausePlayer, pausedSongId, play, resume, songLabel, status as playbackStatus, type PlayResult } from '../player'
 import { isChoiceQuestion, optionOf, type Answer, type AnswerValue, type EventConfig, type Guest, type LivePlayer, type LiveState } from '../types'
@@ -27,6 +29,8 @@ import {
   yearAnswerStats,
 } from './quiz'
 import { YearAnswers } from './YearAnswers'
+import { ThreadQuestionPanel } from './ThreadQuestionPanel'
+import { threadQuestionStep } from './threadQuestion'
 import './country-picker.css'
 import './quiz.css'
 
@@ -91,6 +95,9 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
   const stats = answerStats(answers, guests)
   const guestCount = guests ? Object.keys(guests).length : 0
   const right = current ? correct[current.qId] : undefined
+  // Röd tråd (#176): efter sista frågan, bara när eventet har en tråd.
+  const threadStep = threadQuestionStep(config, plan, quiz, live?.thread)
+  const primaryWaits = threadStep !== 'ready' && control.primary.kind === 'wait'
 
   // Tiden är ute: admin-enheten stänger frågan, en gång per visning.
   useEffect(() => {
@@ -122,6 +129,17 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
   }
 
   async function onPrimary() {
+    if (threadStep === 'ready' && config?.thread) {
+      // Specen: standard 120 s.
+      const durationMs = config.thread.durationMs > 0 ? config.thread.durationMs : 120_000
+      const played = live?.thread?.played ?? 0
+      // Visa Röd tråd-frågan: tiden startar i serverns tid, och trådmedleyt börjar spela.
+      await save(async () => {
+        await openThreadQuestion(eventId, durationMs, played)
+        startMedley(eventId, config)
+      })
+      return
+    }
     const action = control.primary
     if (action.kind === 'play') {
       const target = action.target
@@ -169,6 +187,20 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
 
   async function replay() {
     if (current) setPlayback(await play(eventId, current.cue, { config: config?.player }).catch(() => null))
+  }
+
+  if (threadStep === 'open') {
+    return (
+      <ThreadQuestionPanel
+        eventId={eventId}
+        config={config}
+        live={live}
+        guests={guests}
+        questionCount={plan.length}
+        disabled={disabled}
+        save={save}
+      />
+    )
   }
 
   if (plan.length === 0) {
@@ -256,11 +288,11 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
           )}
           <Button
             size="large"
-            className={`quiz-panel__next${control.primary.kind === 'wait' ? ' quiz-panel__next--wait' : ''}`}
-            disabled={disabled || control.primary.kind === 'wait'}
+            className={`quiz-panel__next${primaryWaits ? ' quiz-panel__next--wait' : ''}`}
+            disabled={disabled || primaryWaits}
             onClick={() => void onPrimary()}
           >
-            {control.primary.label}
+            {threadStep === 'ready' ? 'Visa Röd tråd-frågan' : control.primary.label}
           </Button>
         </div>
         <div className="quiz-panel__secondary">

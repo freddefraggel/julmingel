@@ -13,6 +13,7 @@ import { useQuizLayer } from './QuizLayer'
 import { Rate } from './Rate'
 import { Review } from './Review'
 import { ThreadReveal } from './ThreadReveal'
+import { useThreadLayer } from './ThreadLayer'
 import { ThreadCard } from './ThreadCard'
 
 type Props = {
@@ -94,6 +95,8 @@ export function GuestLive({ eventId, uid, guest: initialGuest }: Props) {
 
   // Quizfrågan läggs som ett lager över sidan gästen står på; sidan under ligger kvar.
   const quiz = useQuizLayer({ eventId, uid, config, live: live ?? null })
+  // Röd tråd-frågan (#176) läggs på samma sätt, över ett ev. kvarliggande Tiden är ute.
+  const thread = useThreadLayer({ eventId, uid, config, live: live ?? null })
   // Skärmen hålls vaken medan kvällen pågår, inte i lobbyn eller efteråt.
   useWakeLock(stage === 'evening' || stage === 'wrapup')
 
@@ -106,7 +109,7 @@ export function GuestLive({ eventId, uid, guest: initialGuest }: Props) {
   const count = Object.values(config?.gloggs ?? {}).filter((g) => g.class === guest.class).length
   return (
     <GuestAssets.Provider value={assets}>
-      <div className="guest-base" aria-hidden={quiz.open || undefined}>
+      <div className="guest-base" aria-hidden={quiz.open || thread.open || undefined}>
       {stage === 'done' ? (
         view === 'topplista' ? (
           <Leaderboard
@@ -171,8 +174,9 @@ export function GuestLive({ eventId, uid, guest: initialGuest }: Props) {
         />
       )}
       </div>
-      {quiz.pill}
-      {quiz.layer}
+      {!thread.open && quiz.pill}
+      {!thread.open && quiz.layer}
+      {thread.layer}
     </GuestAssets.Provider>
   )
 }
