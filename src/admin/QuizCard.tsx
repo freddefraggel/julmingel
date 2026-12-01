@@ -33,6 +33,8 @@ type Props = {
   newId: (kind: 'songs' | 'questions') => string
   /** Kvällens uppspelning (config/player), för Lyssna (#148). */
   player?: PlayerConfig
+  /** Poäng utöver frågorna i maxpoängen, t.ex. +7 för Röd tråd (#173). */
+  extraPoints?: number
 }
 
 type Preview =
@@ -40,7 +42,7 @@ type Preview =
   | { songId: string; kind: 'error'; message: string }
 
 /** Musikquizet på Förbered kvällen: låtar i spelordning och frågor per låt. Låten spelar vidare mellan frågorna. */
-export function QuizCard({ eventId, draft, assets, onEdit, onAnswerImage, newId, player }: Props) {
+export function QuizCard({ eventId, draft, assets, onEdit, onAnswerImage, newId, player, extraPoints = 0 }: Props) {
   const [songId, setSongId] = useState<string | null>(draft.songs[0]?.songId ?? null)
   const [qId, setQId] = useState<string | null>(draft.songs[0]?.questions[0]?.qId ?? null)
 
@@ -160,7 +162,7 @@ export function QuizCard({ eventId, draft, assets, onEdit, onAnswerImage, newId,
   return (
     <Card className="prepare__card quiz-card">
       <div className="prepare__card-head">
-        <h2>{quizSummary(draft.songs)}</h2>
+        <h2>{quizSummary(draft.songs, extraPoints)}</h2>
         <Button variant="secondary" size="small" onClick={addSong}>
           + Ny låt
         </Button>

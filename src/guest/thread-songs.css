@@ -1,0 +1,94 @@
+/* Röd tråd: raden Trådlåtar hittills (Lyssna.dc.html i canvasen Julquiz – Röd tråd). */
+.thread-songs {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.thread-songs__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.thread-songs__title {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.thread-songs__left {
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.thread-songs__row {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thread-songs__song {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+}
+
+.thread-songs__song:first-child {
+  flex: none;
+}
+
+/* Tråden mellan låtarna: röd fram till den senast spelade, sedan dämpad. */
+.thread-songs__song::before {
+  content: '';
+  flex: 1;
+  height: 3px;
+  background: var(--color-red);
+}
+
+.thread-songs__song:first-child::before {
+  display: none;
+}
+
+.thread-songs__song--left::before {
+  background: var(--color-border);
+}
+
+.thread-songs__pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 32px;
+  min-width: 52px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.thread-songs__song--current .thread-songs__pill {
+  background: var(--color-red);
+}
+
+.thread-songs__song--left .thread-songs__pill {
+  min-width: 32px;
+  border: 2px dashed var(--color-border);
+  background: transparent;
+  color: var(--color-text-subtle);
+}
+
+/* Etiketten ”Röd tråd n/N” under quizvyns huvud. */
+.quiz__thread {
+  display: flex;
+  justify-content: flex-end;
+}

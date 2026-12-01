@@ -4,7 +4,9 @@ import {
   loadPreparation,
   newConfigId,
   removeAsset,
+  removeThread,
   savePreparation,
+  saveThread,
   setAnswerImage,
   setGloggImage,
   subscribeAssets,
@@ -12,7 +14,8 @@ import {
   touchEventIndex,
 } from '../data'
 import { songCues } from '../player'
-import type { Choice, GuestClass, PlayerConfig, Stage } from '../types'
+import { hasThread } from '../thread'
+import type { Choice, GuestClass, PlayerConfig, Stage, ThreadConfig, ThreadSecret } from '../types'
 import { Button, Card, Tabs } from '../ui'
 import { readAdminEventId } from './adminEvent'
 import { ImageField } from './ImageField'
@@ -20,9 +23,12 @@ import { QuizCard } from './QuizCard'
 import { ResetCard } from './ResetCard'
 import { RowActions } from './RowActions'
 import { PlayerCard } from './PlayerCard'
+import { ThreadCard } from './ThreadCard'
+import { THREAD_MAX_POINTS, threadConfigAfter, threadSecretAfter, threadSongRemovals } from './threadPrep'
 import {
   CLASS_LABEL,
   CLASSES,
+  maxPoints,
   move,
   problems,
   toDraft,
@@ -36,7 +42,10 @@ import {
 } from './preparation'
 import './prepare.css'
 
-type Load = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; saved: Saved; baseline: Draft; stage: Stage | null }
+type Load =
+  | { kind: 'loading' }
+  | { kind: 'failed' }
+  | { kind: 'ready'; saved: Saved; baseline: Draft; stage: Stage | null; threadSecret: ThreadSecret | null }
 type SaveStatus = { kind: 'idle' } | { kind: 'saving' } | { kind: 'saved' } | { kind: 'error'; messages: string[] }
 
 /** Förbered kvällen (#/admin/forbered): kvällens namn och kod, glögger per klass, kriterier, låtar och quizfrågor. */
@@ -71,11 +80,11 @@ function Prepare({ eventId }: { eventId: string }) {
     let active = true
     setLoad({ kind: 'loading' })
     loadPreparation(eventId)
-      .then(({ config, joinCode, numbers, correct, stage }) => {
+      .then(({ config, joinCode, numbers, correct, stage, thread }) => {
         if (!active) return
         const saved: Saved = { config, joinCode, numbers, correct }
         const baseline = toDraft(saved, eventId)
-        setLoad({ kind: 'ready', saved, baseline, stage })
+        setLoad({ kind: 'ready', saved, baseline, stage, threadSecret: thread ?? null })
         // Designens kriterier finns alltid med; de sparas med nästa Spara.
         setDraft(withDefaultCriteria(baseline, () => newConfigId(eventId, 'criteria')))
       })
@@ -130,7 +139,7 @@ function Prepare({ eventId }: { eventId: string }) {
     )
   }
 
-  const { saved, stage } = load
+  const { saved, stage, threadSecret } = load
 
   function edit(change: (d: Draft) => Draft) {
     setDraft((d) => (d ? change(d) : d))
@@ -147,7 +156,8 @@ function Prepare({ eventId }: { eventId: string }) {
     setStatus({ kind: 'saving' })
     try {
       const payload = toPayload(draft)
-      await savePreparation(eventId, payload)
+      // Röd tråd: borttagna låtar tas bort ur tråden i samma update(). Resten av tråden rörs inte.
+      await savePreparation(eventId, { ...payload, ...threadSongRemovals(saved.config?.thread, payload['config/songs']) })
       touchEventIndex(eventId, payload['config/name']).catch(() => {})
       for (const imageId of unusedImages(saved, draft)) removeAsset(eventId, imageId).catch(() => {})
       const nextSaved: Saved = {
@@ -158,16 +168,42 @@ function Prepare({ eventId }: { eventId: string }) {
           criteria: payload['config/criteria'],
           songs: payload['config/songs'],
           questions: payload['config/questions'],
+          ...(saved.config?.thread ? { thread: threadConfigAfter(saved.config.thread, payload['config/songs']) } : {}),
         },
         joinCode: payload['secret/joinCode'],
         numbers: payload['secret/numbers'],
         correct: payload['secret/correct'],
       }
-      setLoad({ kind: 'ready', saved: nextSaved, baseline: toDraft(nextSaved, eventId), stage })
+      setLoad({
+        kind: 'ready',
+        saved: nextSaved,
+        baseline: toDraft(nextSaved, eventId),
+        stage,
+        threadSecret: threadSecretAfter(threadSecret, payload['config/songs']),
+      })
       setStatus({ kind: 'saved' })
     } catch {
       setStatus({ kind: 'error', messages: ['Kunde inte spara. Kontrollera nätet och försök igen.'] })
     }
+  }
+
+  /** Kortet Röd tråd sparar för sig, bara config/thread och secret/thread. */
+  async function saveEveningThread(config: ThreadConfig, secret: ThreadSecret) {
+    await saveThread(eventId, config, secret)
+    // Trådlåtarna måste vara sparade (threadProblems), så config finns.
+    setLoad((l) =>
+      l.kind === 'ready' && l.saved.config ? { ...l, saved: { ...l.saved, config: { ...l.saved.config, thread: config } }, threadSecret: secret } : l,
+    )
+  }
+
+  async function removeEveningThread() {
+    await removeThread(eventId)
+    setLoad((l) => {
+      if (l.kind !== 'ready') return l
+      if (!l.saved.config) return { ...l, threadSecret: null }
+      const { thread: _, ...config } = l.saved.config
+      return { ...l, saved: { ...l.saved, config }, threadSecret: null }
+    })
   }
 
   /** En ny bild sparas direkt på glögger som redan finns, så att den gamla bilden kan tas bort. */
@@ -265,6 +301,16 @@ function Prepare({ eventId }: { eventId: string }) {
             onAnswerImage={changeAnswerImage}
             newId={(kind) => newConfigId(eventId, kind)}
             player={playerConfig}
+            extraPoints={hasThread(saved.config) ? THREAD_MAX_POINTS : 0}
+          />
+          <ThreadCard
+            songs={draft.songs}
+            savedSongs={saved.config?.songs}
+            savedConfig={saved.config?.thread}
+            savedSecret={threadSecret}
+            quizMax={maxPoints(draft.songs)}
+            onSave={saveEveningThread}
+            onRemove={removeEveningThread}
           />
           <PlayerCard eventId={eventId} testCue={songCues(load.saved.config?.songs)[0] ?? null} />
         </div>

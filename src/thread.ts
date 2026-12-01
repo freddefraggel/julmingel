@@ -1,6 +1,6 @@
 // Röd tråd (#171): rena hjälpfunktioner som delas av admin och gäst.
 // Poängen räknas i src/scoring.ts (threadPoints).
-import type { EventConfig, ThreadConfig } from './types'
+import type { EventConfig, LiveState, ThreadAnswer, ThreadConfig, ThreadGrade, ThreadSecret } from './types'
 
 /** Trådlåtarnas id i quizets ordning (`config/songs/{sId}/order`). Låtar som inte finns hoppas över. */
 export function threadSongIds(config: Pick<EventConfig, 'songs' | 'thread'> | null | undefined): string[] {
@@ -57,4 +57,80 @@ export function normalizeThreadAnswer(text: string | null | undefined): string {
 /** Nyckeln i `secret/threadGrades`: den normaliserade texten, eller `_tom` för tom text. Innehåller inga tecken som databasen förbjuder i nycklar. */
 export function threadGradeKey(text: string | null | undefined): string {
   return normalizeThreadAnswer(text) || '_tom'
+}
+
+/** En svarsgrupp i rättningen (#178): lika svar efter normalisering. */
+export type ThreadAnswerGroup = {
+  /** Nyckeln i `secret/threadGrades` (`threadGradeKey`). */
+  key: string
+  /** En representativ originaltext: den vanligaste stavningen i gruppen. Tom för `_tom`. */
+  text: string
+  count: number
+  locked: number
+  /** Matchar facit eller en godkänd formulering, och blir Rätt automatiskt. */
+  auto: boolean
+}
+
+/**
+ * Grupperar trådsvaren för rättningen. Grupperna sorteras efter antal svar och
+ * sedan text. Tomma svar hamnar i gruppen `_tom`, som aldrig blir Rätt automatiskt.
+ */
+export function groupThreadAnswers(
+  answers: Record<string, Pick<ThreadAnswer, 'text' | 'locked'>> | null | undefined,
+  secret: Pick<ThreadSecret, 'answer' | 'accepted'> | null | undefined,
+): ThreadAnswerGroup[] {
+  const acceptedKeys = new Set(
+    [secret?.answer, ...Object.values(secret?.accepted ?? {})].map(normalizeThreadAnswer).filter((key) => key !== ''),
+  )
+  const groups = new Map<string, { count: number; locked: number; spellings: Map<string, number> }>()
+  for (const answer of Object.values(answers ?? {})) {
+    const key = threadGradeKey(answer?.text)
+    const group = groups.get(key) ?? { count: 0, locked: 0, spellings: new Map<string, number>() }
+    group.count++
+    if (answer?.locked) group.locked++
+    const spelling = (answer?.text ?? '').trim().replace(/\s+/gu, ' ')
+    group.spellings.set(spelling, (group.spellings.get(spelling) ?? 0) + 1)
+    groups.set(key, group)
+  }
+  return [...groups.entries()]
+    .map(([key, group]) => ({
+      key,
+      text: [...group.spellings.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'sv'))[0]![0],
+      count: group.count,
+      locked: group.locked,
+      auto: key !== '_tom' && acceptedKeys.has(key),
+    }))
+    .sort((a, b) => b.count - a.count || a.text.localeCompare(b.text, 'sv'))
+}
+
+/** Rättningen som sparas: automatiska grupper Rätt, `_tom` och ej rättade Fel. */
+export function threadGradesToSave(
+  groups: readonly ThreadAnswerGroup[],
+  chosen: Record<string, ThreadGrade | null | undefined>,
+): Record<string, ThreadGrade> {
+  const grades: Record<string, ThreadGrade> = {}
+  for (const group of groups) {
+    grades[group.key] = group.auto ? 'right' : group.key === '_tom' ? 'wrong' : (chosen[group.key] ?? 'wrong')
+  }
+  return grades
+}
+
+/**
+ * Om rättningen av tråden fortfarande får ändras: tills steget `thread` har
+ * visats, vilket här tolkas som att steget `thread` eller något senare steg
+ * (`reveal`, kvällen klar) är valt.
+ */
+export function threadGradingOpen(live: Pick<LiveState, 'stage' | 'wrapup'> | null | undefined): boolean {
+  if (live?.stage === 'done') return false
+  if (live?.stage !== 'wrapup') return true
+  const step = live.wrapup?.step
+  return step !== 'thread' && step !== 'reveal'
+}
+
+/** Om rättningsläget får startas: utan tråd alltid, med tråd först när tråden är rättad. */
+export function canStartWrapup(
+  config: Pick<EventConfig, 'songs' | 'thread'> | null | undefined,
+  live: Pick<LiveState, 'thread'> | null | undefined,
+): boolean {
+  return !hasThread(config) || live?.thread?.state === 'graded'
 }

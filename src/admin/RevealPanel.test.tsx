@@ -36,6 +36,8 @@ const input: ResultsInput = {
   ) as ResultsInput['answers'],
   ratings: { u1: { '1': { c1: 5 } } },
   numbers: { vanlig: { '1': 'g1' } },
+  threadAnswers: {},
+  threadGrades: {},
 }
 
 const save = vi.fn(async (write: () => Promise<void>) => {
@@ -100,5 +102,36 @@ describe('Avslöja topplistan hos admin', () => {
     expect(within(top).getByText('8 poäng · 12 stjärnor')).toBeInTheDocument()
     expect(screen.getByText('Portvinsglögg')).toBeInTheDocument()
     expect(screen.getByText(/Hela topplistan och Kvällens glögg är avslöjade/)).toBeInTheDocument()
+  })
+})
+
+describe('Röd tråd i topplistan (#179)', () => {
+  const threadConfig: EventConfig = {
+    ...config,
+    songs: { s1: { order: 1 } } as unknown as EventConfig['songs'],
+    thread: { songIds: { s1: true }, durationMs: 60_000, medleyMs: 10_000 },
+  }
+  // Eva (0 quizpoäng) har rätt på tråden och får 4 p, alltså plats 4 efter Cia (4 p med stjärnor).
+  const withThread: ResultsInput = { ...input, threadAnswers: { u5: { text: 'Jul', at: 1 } }, threadGrades: { jul: 'right' } }
+
+  function start(live: LiveState) {
+    mocked.loadResultsInput.mockResolvedValue(withThread)
+    render(<RevealPanel eventId="demo" config={threadConfig} live={live} guests={guests} disabled={false} save={save} />)
+  }
+
+  it('räknar med trådpoängen när tråden är rättad', async () => {
+    start({ stage: 'wrapup', wrapup: { step: 'reveal' }, thread: { state: 'graded' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Visa plats 5 och nedåt' }))
+    await waitFor(() => expect(mocked.writeResults).toHaveBeenCalled())
+    const changes = mocked.writeResults.mock.calls[0]![1]
+    expect(changes['results/leaderboard']).toEqual({ u4: { points: 2, stars: 3, rank: 5, name: 'Dan' } })
+    expect((changes['secret/leaderboard'] as Record<string, unknown>).u5).toEqual({ points: 4, stars: 0, rank: 4, name: 'Eva' })
+  })
+
+  it('räknar inte med tråden innan den är rättad', async () => {
+    start({ stage: 'wrapup', wrapup: { step: 'reveal' }, thread: { state: 'closed' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Visa plats 5 och nedåt' }))
+    await waitFor(() => expect(mocked.writeResults).toHaveBeenCalled())
+    expect(mocked.writeResults.mock.calls[0]![1]['results/leaderboard']).toEqual({ u5: { points: 0, stars: 0, rank: 5, name: 'Eva' } })
   })
 })

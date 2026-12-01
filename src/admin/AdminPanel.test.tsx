@@ -37,6 +37,11 @@ vi.mock('../data', () => ({
   subscribeReveal: vi.fn(() => () => {}),
   subscribeAllGuesses: vi.fn(() => () => {}),
   showReview: vi.fn(),
+  subscribeThreadAnswers: vi.fn(() => () => {}),
+  subscribeThreadSecret: vi.fn(() => () => {}),
+  subscribeThreadGrades: vi.fn(() => () => {}),
+  saveThreadGrades: vi.fn(),
+  closeThreadQuestion: vi.fn(),
 }))
 
 const mocked = vi.mocked(data)
@@ -284,6 +289,48 @@ describe('kontrollpanelen', () => {
   it('påminner om att hålla registreringen öppen, eftersom en utskriven kod slutar fungera', async () => {
     await openPanel()
     expect(screen.getByText(/en utskriven kod slutar fungera när registreringen stängs/)).toBeInTheDocument()
+  })
+
+  describe('Röd tråd spärrar rättningsläget (#178)', () => {
+    const song = (order: number) => ({ order, spotifyUri: 'spotify:track:x', startMs: 0, secondsPerQuestion: 20 })
+    const withThread: Partial<EventConfig> = {
+      songs: { s1: song(1), s2: song(2) },
+      questions: {},
+      thread: { songIds: { s1: true, s2: true }, durationMs: 120_000, medleyMs: 10_000 },
+    }
+
+    it('utan tråd går rättningsläget att starta som förut', async () => {
+      const stages = await openPanel({ stage: 'evening' }, { songs: { s1: song(1) }, questions: {} })
+      const wrapup = within(stages).getByRole('button', { name: 'Rättning och avslöjande' })
+      expect(wrapup).toBeEnabled()
+      expect(screen.queryByText(/kan börja när Röd tråd är rättad/)).not.toBeInTheDocument()
+      fireEvent.click(wrapup)
+      await waitFor(() => expect(mocked.setStage).toHaveBeenCalledWith('demo', 'wrapup', { stage: 'evening' }))
+    })
+
+    it.each([undefined, 'open', 'closed'] as const)('med tråd i läget %s är knappen avstängd med en förklaring', async (state) => {
+      const stages = await openPanel({ stage: 'evening', thread: state ? { state } : undefined }, withThread)
+      const wrapup = within(stages).getByRole('button', { name: 'Rättning och avslöjande' })
+      expect(wrapup).toBeDisabled()
+      expect(wrapup).toHaveAccessibleDescription('Rättning och avslöjande kan börja när Röd tråd är rättad.')
+      fireEvent.click(wrapup)
+      expect(mocked.setStage).not.toHaveBeenCalled()
+    })
+
+    it('med rättad tråd går rättningsläget att starta', async () => {
+      const live: LiveState = { stage: 'evening', thread: { state: 'graded' } }
+      const stages = await openPanel(live, withThread)
+      const wrapup = within(stages).getByRole('button', { name: 'Rättning och avslöjande' })
+      expect(wrapup).toBeEnabled()
+      expect(screen.getByRole('region', { name: 'Röd tråd' })).toHaveTextContent('Röd tråd är rättad')
+      fireEvent.click(wrapup)
+      await waitFor(() => expect(mocked.setStage).toHaveBeenCalledWith('demo', 'wrapup', live))
+    })
+
+    it('rättningsvyn visas i kontrollpanelen när tråd-frågan har stängts', async () => {
+      await openPanel({ stage: 'evening', thread: { state: 'closed' } }, withThread)
+      expect(screen.getByRole('region', { name: 'Rätta Röd tråd' })).toBeInTheDocument()
+    })
   })
 })
 

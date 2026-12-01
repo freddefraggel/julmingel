@@ -13,6 +13,7 @@ import { useQuizLayer } from './QuizLayer'
 import { Rate } from './Rate'
 import { Review } from './Review'
 import { useThreadLayer } from './ThreadLayer'
+import { ThreadCard } from './ThreadCard'
 
 type Props = {
   eventId: string
@@ -166,6 +167,7 @@ export function GuestLive({ eventId, uid, guest: initialGuest }: Props) {
           config={config}
           ratings={ratings}
           onOpen={(target) => setView(target)}
+          thread={<ThreadCard eventId={eventId} uid={uid} config={config} live={live} />}
         />
       )}
       </div>
