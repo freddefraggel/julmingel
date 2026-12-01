@@ -21,6 +21,8 @@ import { RevealPanel } from './RevealPanel'
 import { PlayerMenu } from './PlayerMenu'
 import { ReviewPanel } from './ReviewPanel'
 import { TastingPanel } from './TastingPanel'
+import { canStartWrapup, hasThread, threadGradingOpen } from '../thread'
+import { ThreadGrading } from './ThreadGrading'
 
 type Props = {
   eventId: string
@@ -73,6 +75,8 @@ export function ControlPanel({ eventId, eventName, onChangeEvent }: Props) {
   const loaded = live !== undefined
   const stage = live?.stage
   const at = stageIndex(stage)
+  // Röd tråd (#178): rättningsläget startas först när tråden är rättad.
+  const wrapupBlocked = stage !== 'wrapup' && stage !== 'done' && !canStartWrapup(config, live)
 
   function changeStage(next: Stage) {
     void save(() => setStage(eventId, next, live))
@@ -124,7 +128,8 @@ export function ControlPanel({ eventId, eventName, onChangeEvent }: Props) {
                 type="button"
                 className={`stages__stage${current ? ' stages__stage--current' : ''}`}
                 aria-pressed={current}
-                disabled={busy || !loaded}
+                disabled={busy || !loaded || (s.stage === 'wrapup' && wrapupBlocked)}
+                aria-describedby={s.stage === 'wrapup' && wrapupBlocked ? 'stage-hint-thread' : undefined}
                 onClick={() => changeStage(s.stage)}
               >
                 {s.label}
@@ -133,6 +138,11 @@ export function ControlPanel({ eventId, eventName, onChangeEvent }: Props) {
             )
           })}
         </div>
+        {loaded && wrapupBlocked && (
+          <p id="stage-hint-thread" className="muted control__stage-hint">
+            Rättning och avslöjande kan börja när Röd tråd är rättad.
+          </p>
+        )}
         <div className="admin-row">
           <PlayerMenu eventId={eventId} config={config} live={live ?? null} />
           <span className="control__count">
@@ -165,6 +175,7 @@ export function ControlPanel({ eventId, eventName, onChangeEvent }: Props) {
         <p className="muted">Hämtar kvällen…</p>
       ) : stage === 'evening' && live ? (
         <>
+          {hasThread(config) && <ThreadGrading eventId={eventId} live={live} guests={guests} disabled={busy} save={save} />}
           <div className="control__columns">
             <section className="card control__column" aria-label="Glöggprovning">
               <TastingPanel eventId={eventId} config={config} live={live} guests={guests} disabled={busy} save={save} />
@@ -181,6 +192,10 @@ export function ControlPanel({ eventId, eventName, onChangeEvent }: Props) {
           </details>
         </>
       ) : (stage === 'wrapup' || stage === 'done') && live ? (
+        <>
+        {hasThread(config) && threadGradingOpen(live) && (
+          <ThreadGrading eventId={eventId} live={live} guests={guests} disabled={busy} save={save} />
+        )}
         <Card className="control__wrapup">
           <div role="tablist" aria-label="Rättning och avslöjande" className="tabs">
             {WRAPUP_STEPS.map((s) => {
@@ -210,6 +225,7 @@ export function ControlPanel({ eventId, eventName, onChangeEvent }: Props) {
             <ReviewPanel eventId={eventId} config={config} live={live} guests={guests} disabled={busy} save={save} />
           )}
         </Card>
+        </>
       ) : (
         <div className="control__lobby">
           <Card className="control__intro">
