@@ -1,10 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { sendAnswer, subscribeOwnAnswer, subscribeServerTimeOffset } from '../data'
 import { starsFor } from '../scoring'
+import { threadPosition } from '../thread'
 import { quizTiming } from '../live'
 import { optionOf, type Answer, type AnswerValue, type Choice, type EventConfig, type LiveState, type QuestionTiming } from '../types'
-import { countryName, CupTimer, Flag, Garland, Stars } from '../ui'
+import { countryName, CupTimer, Flag, Garland, Stars, ThreadBadge } from '../ui'
 import { useAsset } from './assets'
+import { ThreadSongs } from './ThreadSongs'
 import { YearAnswer } from './YearAnswer'
 import './flags.css'
 
@@ -75,6 +77,9 @@ export function Quiz({ eventId, uid, config, live, onLeave, preview = false }: P
 
   const timing = quizTiming(live)
   const currentQId = quiz?.qId
+  // Röd tråd: ”Röd tråd n/N” på trådlåten och dess frågor. Utan config/thread blir det null.
+  const thread = threadPosition(config, currentQId ? config?.questions?.[currentQId]?.songId : null)
+  const threadBadge = thread ? <ThreadBadge n={thread.n} total={thread.total} /> : undefined
 
   if (!quiz || !currentQId || quiz.state === 'idle') {
     return (
@@ -91,7 +96,7 @@ export function Quiz({ eventId, uid, config, live, onLeave, preview = false }: P
   if (quiz.state === 'playing' || !timing) {
     const song = questionPosition(config, currentQId)
     return (
-      <QuizPage label={song ? `Musikquiz · låt ${song.songNumber}` : ''} onLeave={onLeave} title={false}>
+      <QuizPage label={song ? `Musikquiz · låt ${song.songNumber}` : ''} onLeave={onLeave} title={false} badge={threadBadge}>
         <div className="quiz-listen">
           <span className="quiz-listen__eq" aria-hidden="true">
             <span />
@@ -102,13 +107,20 @@ export function Quiz({ eventId, uid, config, live, onLeave, preview = false }: P
             <span />
           </span>
           <h1>Lyssna noga …</h1>
-          <p className="quiz-listen__text">Frågan kommer strax.</p>
+          {thread ? (
+            <p className="quiz-listen__text">
+              Den här låten ingår i <strong>Röda tråden</strong>. Frågan om låten kommer strax – fundera på vad den har gemensamt med de andra.
+            </p>
+          ) : (
+            <p className="quiz-listen__text">Frågan kommer strax.</p>
+          )}
         </div>
         {song && (
           <p className="quiz-listen__count">
             {song.songCount === 1 ? '1 fråga om den här låten' : `${song.songCount} frågor om den här låten`}
           </p>
         )}
+        {thread && <ThreadSongs config={config} n={thread.n} played={live.thread?.played} />}
       </QuizPage>
     )
   }
@@ -150,6 +162,7 @@ export function Quiz({ eventId, uid, config, live, onLeave, preview = false }: P
     return (
       <TimeUp
         label={position.label}
+        badge={threadBadge}
         config={config}
         live={live}
         qId={currentQId}
@@ -165,7 +178,7 @@ export function Quiz({ eventId, uid, config, live, onLeave, preview = false }: P
   const potential = starsFor(serverNow, timing)
 
   return (
-    <QuizPage label={position.label} onLeave={onLeave}>
+    <QuizPage label={position.label} onLeave={onLeave} badge={threadBadge}>
       <div className="quiz-bar">
         <span className="quiz-bar__eq" aria-hidden="true">
           <span />
@@ -228,9 +241,11 @@ type QuizPageProps = {
   onLeave?: () => void
   /** Rubriken *Musikquiz*; 5a visar i stället bara låten till höger. */
   title?: boolean
+  /** Röd tråd: etiketten ”Röd tråd n/N” under huvudet, bara på trådlåtar. */
+  badge?: ReactNode
 }
 
-function QuizPage({ label, children, onLeave, title = true }: QuizPageProps) {
+function QuizPage({ label, children, onLeave, title = true, badge }: QuizPageProps) {
   return (
     <main className="page guest-page quiz">
       <Garland />
@@ -247,6 +262,7 @@ function QuizPage({ label, children, onLeave, title = true }: QuizPageProps) {
         )}
         {label && <span className="quiz__position">{label}</span>}
       </div>
+      {badge && <div className="quiz__thread">{badge}</div>}
       {children}
     </main>
   )
@@ -284,6 +300,7 @@ function Option({ choice, value, image, flag = false, pressed, onPick }: OptionP
 
 type TimeUpProps = {
   label: string
+  badge?: ReactNode
   config: EventConfig | null
   live: LiveState
   qId: string
@@ -294,7 +311,7 @@ type TimeUpProps = {
 }
 
 /** 6. Tiden är ute: låst svar, möjliga stjärnor och hur många som har svarat. */
-function TimeUp({ label, config, live, qId, timing, answer, sameSongNext, onLeave }: TimeUpProps) {
+function TimeUp({ label, badge, config, live, qId, timing, answer, sameSongNext, onLeave }: TimeUpProps) {
   const question = config?.questions?.[qId]
   const stars = answer ? starsFor(answer.at, timing) : 0
   const answered = live.answered?.qId === qId ? live.answered : null
@@ -304,7 +321,7 @@ function TimeUp({ label, config, live, qId, timing, answer, sameSongNext, onLeav
       : answer?.choice
 
   return (
-    <QuizPage label={label} onLeave={onLeave}>
+    <QuizPage label={label} onLeave={onLeave} badge={badge}>
       <div className="quiz-done">
         <div className="quiz-done__icon" aria-hidden="true">
           <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
