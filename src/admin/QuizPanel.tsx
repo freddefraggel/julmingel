@@ -11,9 +11,10 @@ import {
   subscribeServerTimeOffset,
 } from '../data'
 import { quizTiming } from '../live'
+import { playedAfter, threadPosition } from '../thread'
 import { pause as pausePlayer, pausedSongId, play, resume, songLabel, status as playbackStatus, type PlayResult } from '../player'
 import { isChoiceQuestion, optionOf, type Answer, type AnswerValue, type EventConfig, type Guest, type LivePlayer, type LiveState } from '../types'
-import { Button, countryName, Flag } from '../ui'
+import { Button, countryName, Flag, ThreadBadge } from '../ui'
 import {
   answerStats,
   CHOICES,
@@ -110,6 +111,16 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
     setAnsweredCount(eventId, { qId: shownId, count: stats.answered, total: guestCount }).catch(() => {})
   }, [eventId, shownId, guests, stats.answered, guestCount, shown?.qId, shown?.count, shown?.total])
 
+  /**
+   * Röd tråd: `live/thread/played` efter *Spela låt* (aldrig lägre än nu, så
+   * omspelning ändrar inget). Ingen trådlåt eller ingen tråd → inget femte
+   * argument, och playSong skriver exakt som förut.
+   */
+  function threadArg(songId: string): [number] | [] {
+    const played = playedAfter(config, songId, live?.thread?.played)
+    return played === null ? [] : [played]
+  }
+
   async function onPrimary() {
     const action = control.primary
     if (action.kind === 'play') {
@@ -119,7 +130,7 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
         setPlayback(
           await play(eventId, target.cue, {
             config: config?.player,
-            write: (request) => playSong(eventId, target.cue.songId, target.qId, request),
+            write: (request) => playSong(eventId, target.cue.songId, target.qId, request, ...threadArg(target.cue.songId)),
           }),
         )
       })
@@ -130,7 +141,7 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
         setPlayback(
           await resume(eventId, target.cue, {
             config: config?.player,
-            write: (request) => playSong(eventId, target.cue.songId, target.qId, request),
+            write: (request) => playSong(eventId, target.cue.songId, target.qId, request, ...threadArg(target.cue.songId)),
           }),
         )
       })
@@ -170,6 +181,7 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
 
   const shownQuestion = shownId !== undefined && current?.qId === shownId
   const label = current ? positionLabel(current) : 'Klart'
+  const thread = threadPosition(config, current?.cue.songId)
   const status = [shownQuestion ? `Svar: ${stats.answered} / ${guestCount}` : null].filter(Boolean)
 
   return (
@@ -178,7 +190,10 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
         {current && (
           <>
             <div className="quiz-panel__status">
-              <span className="eyebrow eyebrow--gold">{label}</span>
+              <span className="quiz-panel__label">
+                <span className="eyebrow eyebrow--gold">{label}</span>
+                {thread && <ThreadBadge n={thread.n} total={thread.total} />}
+              </span>
               {(status.length > 0 || left !== null) && (
                 <span className="muted">
                   {status.join(' · ')}

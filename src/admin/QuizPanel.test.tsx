@@ -382,3 +382,77 @@ describe('Spela vidare efter Pausa låten (#167)', () => {
     expect(mockedSpotify.startSong).not.toHaveBeenCalled()
   })
 })
+
+describe('Röd tråd: Spela låt skriver live/thread/played (#174)', () => {
+  // Tre låtar, där s1 och s3 ingår i tråden. Frågan q4 gäller s3.
+  const threadConfig: EventConfig = {
+    ...config,
+    songs: { ...config.songs, s3: { order: 3, spotifyUri: TRACK, title: 'Red Red Wine', startMs: 0, secondsPerQuestion: 20 } },
+    questions: { ...config.questions, q4: { songId: 's3', order: 4, text: 'Vem sjunger?', answerType: 'text', options: { A: 'a', B: 'b', C: 'c', D: 'd' } } },
+    thread: { songIds: { s1: true, s3: true }, durationMs: 120_000, medleyMs: 10_000 },
+  }
+  const renderThread = (live: LiveState, cfg: EventConfig = threadConfig) =>
+    render(<QuizPanel eventId="demo" config={cfg} live={live} guests={guests} disabled={false} save={save} />)
+  const lastPlay = () => mocked.playSong.mock.calls.at(-1)!
+
+  it('utan tråd: playSong får inget femte argument, och ingen etikett visas', async () => {
+    renderPanel({ stage: 'evening', quiz: { state: 'idle' } })
+    expect(screen.queryByText(/Röd tråd/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Spela låt 1' }))
+    await waitFor(() => expect(mocked.playSong).toHaveBeenCalled())
+    expect(lastPlay()).toHaveLength(4)
+  })
+
+  it('i ordning: första trådlåten ger 1, nästa ger 2', async () => {
+    renderThread({ stage: 'evening', quiz: { state: 'idle' } })
+    expect(screen.getByText('Röd tråd 1/2')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Spela låt 1' }))
+    await waitFor(() => expect(mocked.playSong).toHaveBeenCalled())
+    expect(lastPlay()).toEqual(['demo', 's1', 'q1', expect.objectContaining({ action: 'play', songId: 's1' }), 1])
+    cleanup()
+    mocked.playSong.mockClear()
+    renderThread({ stage: 'evening', quiz: { state: 'idle', qId: 'q4' }, thread: { played: 1 } })
+    expect(screen.getByText('Röd tråd 2/2')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Spela låt 3' }))
+    await waitFor(() => expect(mocked.playSong).toHaveBeenCalled())
+    expect(lastPlay()).toEqual(['demo', 's3', 'q4', expect.objectContaining({ songId: 's3' }), 2])
+  })
+
+  it('en låt utanför tråden skriver inget played', async () => {
+    renderThread({ stage: 'evening', quiz: { state: 'idle', qId: 'q3' }, thread: { played: 1 } })
+    expect(screen.queryByText(/Röd tråd/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Spela låt 2' }))
+    await waitFor(() => expect(mocked.playSong).toHaveBeenCalled())
+    expect(lastPlay()).toHaveLength(4)
+  })
+
+  it('överhoppad trådlåt: den senare trådlåten räknar med den hoppade', async () => {
+    renderThread({ stage: 'evening', quiz: { state: 'idle', qId: 'q4' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Spela låt 3' }))
+    await waitFor(() => expect(mocked.playSong).toHaveBeenCalled())
+    expect(lastPlay()[4]).toBe(2)
+  })
+
+  it('omspelning av en tidigare trådlåt sänker inte played', async () => {
+    renderThread({ stage: 'evening', quiz: { state: 'idle', qId: 'q1' }, thread: { played: 2 } })
+    fireEvent.click(screen.getByRole('button', { name: 'Spela låt 1' }))
+    await waitFor(() => expect(mocked.playSong).toHaveBeenCalled())
+    expect(lastPlay()[4]).toBe(2)
+  })
+
+  it('Spela vidare på en pausad trådlåt sänker inte heller played', async () => {
+    const request = { id: 'r0', action: 'pause' as const, songId: 's1', at: 1 }
+    renderThread(
+      {
+        stage: 'evening',
+        quiz: { state: 'idle', qId: 'q1' },
+        player: { request, status: { state: 'paused', songId: 's1', requestId: 'r0' } },
+        thread: { played: 2 },
+      },
+      { ...threadConfig, player: { mode: 'sonos', sonosRoom: 'Tv-rum' } },
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Spela vidare · låt 1' }))
+    await waitFor(() => expect(mocked.playSong).toHaveBeenCalled())
+    expect(lastPlay()).toEqual(['demo', 's1', 'q1', { id: 'r1', action: 'resume', songId: 's1' }, 2])
+  })
+})

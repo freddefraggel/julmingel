@@ -865,3 +865,137 @@ describe('Sonos-bryggan och uppspelningen (#145)', () => {
     await assertFails(get(ref(db('brygga'), 'bridges/brygga')))
   })
 })
+
+describe('Röd tråd: threadAnswers', () => {
+  const THREAD = { songIds: ['s1', 's2', 's3', 's4'], durationMs: 120_000, medleyMs: 10_000 }
+  const path = (uid = 'anna') => `${E}/threadAnswers/${uid}`
+  // Samma skrivningar som saveThreadDraft() och lockThreadAnswer() i src/data/thread.ts
+  const draft = (text: string, uid = 'anna', owner = uid) => set(ref(db(uid), path(owner)), { text, at: serverTimestamp() })
+  const lock = (text: string, playedAtLock: number, uid = 'anna') =>
+    set(ref(db(uid), path(uid)), { text, at: serverTimestamp(), locked: true, playedAtLock })
+
+  async function setThreadConfig(config: object | null = THREAD) {
+    await env.withSecurityRulesDisabled((ctx) => set(ref(ctx.database(), `${E}/config/thread`), config))
+  }
+
+  beforeEach(async () => {
+    await setThreadConfig()
+    await env.withSecurityRulesDisabled((ctx) =>
+      update(ref(ctx.database(), `${E}/secret`), {
+        thread: { answer: 'En färg i titeln', accepted: ['färg'], titles: { s1: 'Blue Christmas' } },
+        threadGrades: { farg: 'right' },
+      }),
+    )
+  })
+
+  it('godkänner utkast före tråd-frågan', async () => {
+    await assertSucceeds(draft('Färger'))
+    await assertSucceeds(draft('Färger i titeln'))
+    expect((await read(path())).text).toBe('Färger i titeln')
+  })
+
+  it('godkänner utkast medan tråd-frågan är öppen', async () => {
+    await setLive({ stage: 'evening', thread: { state: 'open', openedAt: Date.now(), durationMs: 120_000, played: 4 } })
+    await assertSucceeds(draft('Färger'))
+  })
+
+  it('godkänner låsning med rätt playedAtLock', async () => {
+    await setLive({ stage: 'evening', thread: { played: 2 } })
+    await assertSucceeds(lock('Färger', 2))
+    expect(await read(path())).toMatchObject({ locked: true, playedAtLock: 2 })
+  })
+
+  it('godkänner låsning med playedAtLock 0 när live/thread/played saknas', async () => {
+    await assertSucceeds(lock('Färger', 0))
+  })
+
+  it('nekar låsning med fel playedAtLock', async () => {
+    await setLive({ stage: 'evening', thread: { played: 2 } })
+    await assertFails(lock('Färger', 1))
+    await assertFails(lock('Färger', 3))
+    await setLive({ stage: 'evening' })
+    await assertFails(lock('Färger', 1))
+  })
+
+  it('nekar skrivning efter sluttiden', async () => {
+    await setLive({ stage: 'evening', thread: { state: 'open', openedAt: Date.now() - 200_000, durationMs: 120_000, played: 4 } })
+    await assertFails(draft('Färger'))
+    await assertFails(lock('Färger', 4))
+  })
+
+  it('nekar skrivning när tråd-frågan är stängd eller rättad', async () => {
+    await setLive({ stage: 'evening', thread: { state: 'closed', openedAt: Date.now(), durationMs: 120_000, played: 4 } })
+    await assertFails(draft('Färger'))
+    await setLive({ stage: 'evening', thread: { state: 'graded', openedAt: Date.now(), durationMs: 120_000, played: 4 } })
+    await assertFails(draft('Färger'))
+  })
+
+  it('nekar alla skrivningar efter låsning', async () => {
+    await assertSucceeds(lock('Färger', 0))
+    await assertFails(draft('Något annat'))
+    await assertFails(lock('Något annat', 0))
+    await assertFails(set(ref(db('anna'), path()), null))
+  })
+
+  it('nekar skrivning utan config/thread', async () => {
+    await setThreadConfig(null)
+    await assertFails(draft('Färger'))
+    await assertFails(lock('Färger', 0))
+  })
+
+  it('nekar text över 80 tecken', async () => {
+    await assertSucceeds(draft('x'.repeat(80)))
+    await assertFails(draft('x'.repeat(81)))
+  })
+
+  it('nekar tom text vid låsning, men godkänner tomt utkast', async () => {
+    await assertFails(lock('', 0))
+    await assertSucceeds(draft(''))
+  })
+
+  it('nekar tidsstämpel från klientens klocka', async () => {
+    await assertFails(set(ref(db('anna'), path()), { text: 'Färger', at: Date.now() }))
+  })
+
+  it('nekar skrivning i någon annans post', async () => {
+    await assertFails(draft('Färger', 'anna', 'bertil'))
+  })
+
+  it('nekar skrivning när kvällen inte pågår', async () => {
+    for (const stage of ['lobby', 'wrapup', 'done']) {
+      await setLive({ stage })
+      await assertFails(draft('Färger'))
+    }
+  })
+
+  it('gäst läser sin egen post men inte andras, och inte secret/thread eller secret/threadGrades', async () => {
+    await assertSucceeds(draft('Färger'))
+    await env.withSecurityRulesDisabled((ctx) => set(ref(ctx.database(), path('bertil')), { text: 'Jul', at: 1 }))
+    await assertSucceeds(get(ref(db('anna'), path())))
+    await assertFails(get(ref(db('anna'), path('bertil'))))
+    await assertFails(get(ref(db('anna'), `${E}/threadAnswers`)))
+    await assertFails(get(ref(db('anna'), `${E}/secret/thread`)))
+    await assertFails(get(ref(db('anna'), `${E}/secret/threadGrades`)))
+  })
+
+  it('gäst läser config/thread, live/thread, reveal/thread och results/thread', async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      update(ref(ctx.database(), E), {
+        'live/thread': { state: 'open', openedAt: Date.now(), durationMs: 120_000, played: 4 },
+        'reveal/thread': { answer: 'En färg i titeln', titles: { s1: 'Blue Christmas' } },
+        'results/thread/anna': { points: 4 },
+      }),
+    )
+    for (const p of ['config/thread', 'live/thread', 'reveal/thread', 'results/thread']) {
+      await assertSucceeds(get(ref(db('anna'), `${E}/${p}`)))
+      await assertFails(get(ref(db('okand'), `${E}/${p}`)))
+    }
+  })
+
+  it('admin läser alla trådsvar och skriver secret/thread och secret/threadGrades', async () => {
+    await assertSucceeds(draft('Färger'))
+    await assertSucceeds(get(ref(db('admin'), `${E}/threadAnswers`)))
+    await assertSucceeds(set(ref(db('admin'), `${E}/secret/threadGrades`), { farg: 'partial', _tom: 'wrong' }))
+    await assertSucceeds(get(ref(db('admin'), `${E}/secret/thread`)))
+  })
+})
