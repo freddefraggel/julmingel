@@ -106,7 +106,14 @@ export function ThreadReveal({ eventId, uid, config }: Props) {
       <div className="thread-reveal__answer">
         <ThreadIcon width={56} />
         <span className="thread-reveal__lead">Den röda tråden var</span>
-        <h1 className="thread-reveal__title">{reveal.answer}</h1>
+        {reveal.answer ? (
+          <h1 className="thread-reveal__title">{reveal.answer}</h1>
+        ) : (
+          <span className="thread-reveal__title thread-reveal__title--waiting" role="status">
+            <span aria-hidden="true">? ? ?</span>
+            <span className="visually-hidden">Tråden avslöjas strax</span>
+          </span>
+        )}
       </div>
 
       <ThreadSongList config={config} titles={reveal.titles} />
