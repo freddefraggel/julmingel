@@ -90,6 +90,20 @@ describe('Röd tråd avslöjas hos gästen (#180)', () => {
     expect(screen.queryByText('En färg i titeln')).not.toBeInTheDocument()
   })
 
+  it('sidan visas, men tråden står som ? ? ? tills admin trycker Avslöja tråden', () => {
+    render(<ThreadReveal eventId="demo" uid="u1" config={config} />)
+    const { answer: _, ...withoutAnswer } = threadReveal
+    act(() => {
+      pushReveal({ thread: withoutAnswer })
+      pushResults(results({ grade: 'right', bonus: 2, points: 6 }))
+    })
+    expect(screen.getByRole('status')).toHaveTextContent('Tråden avslöjas strax')
+    expect(screen.queryByText('En färg i titeln')).not.toBeInTheDocument()
+    expect(screen.getByText('Purple Rain')).toBeInTheDocument()
+    act(() => pushReveal({ thread: threadReveal }))
+    expect(screen.getByRole('heading', { name: 'En färg i titeln' })).toBeInTheDocument()
+  })
+
   it('visar tråden, trådlåtarna med titel i quizets ordning, svaret och poängen med låsbonus', () => {
     render(<ThreadReveal eventId="demo" uid="u1" config={config} />)
     act(() => {

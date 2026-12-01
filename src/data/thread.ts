@@ -94,9 +94,26 @@ export function saveThreadGrades(eventId: string, grades: Record<string, ThreadG
   return update(ref(firebase().db, eventPath(eventId)), { 'secret/threadGrades': grades, 'live/thread/state': 'graded' })
 }
 
-/** Steget `thread` i rättningen: facit och titlar till `reveal/thread`, och resultatet per gäst. */
-export function writeThreadReveal(eventId: string, reveal: ThreadReveal, results: Record<string, ThreadResult>): Promise<void> {
-  return update(ref(firebase().db, eventPath(eventId)), { 'reveal/thread': reveal, 'results/thread': results })
+/**
+ * Steget `thread` i rättningen: titlar och statistik till `reveal/thread`, och
+ * resultatet per gäst. Svaret skrivs inte här utan med revealThreadAnswer(),
+ * när admin trycker *Avslöja tråden*, och ett redan avslöjat svar rörs inte.
+ */
+export function writeThreadReveal(
+  eventId: string,
+  reveal: Omit<ThreadReveal, 'answer'>,
+  results: Record<string, ThreadResult>,
+): Promise<void> {
+  return update(ref(firebase().db, eventPath(eventId)), {
+    'reveal/thread/titles': reveal.titles ?? null,
+    'reveal/thread/stats': reveal.stats,
+    'results/thread': results,
+  })
+}
+
+/** *Avslöja tråden*: svaret till `reveal/thread/answer`, och gästerna ser det animeras fram. */
+export function revealThreadAnswer(eventId: string, answer: string): Promise<void> {
+  return set(ref(firebase().db, eventPath(eventId, 'reveal', 'thread', 'answer')), answer)
 }
 
 /** Steget `thread` (#180): facit och titlar, gästernas svar och rättningen, lästa en gång av admin. */

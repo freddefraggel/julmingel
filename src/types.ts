@@ -340,9 +340,9 @@ export type ThreadAnswer = {
   playedAtLock?: number
 }
 
-/** reveal/thread */
+/** reveal/thread. `answer` skrivs först när admin trycker *Avslöja tråden*. */
 export type ThreadReveal = {
-  answer: string
+  answer?: string
   titles?: Record<string, string>
   stats: { right: number; lockedRight: number }
 }

@@ -61,4 +61,4 @@ export {
   subscribeThreadSecret,
   writeThreadReveal,
 } from './thread'
-export { loadThreadRevealInput, subscribeThreadReveal } from './thread'
+export { loadThreadRevealInput, revealThreadAnswer, subscribeThreadReveal } from './thread'

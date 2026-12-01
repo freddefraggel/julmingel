@@ -381,7 +381,7 @@ describe('kontrollpanelen', () => {
       await waitFor(() => expect(mocked.setWrapupStep).toHaveBeenCalledWith('demo', 'thread'))
       expect(mocked.writeThreadReveal).toHaveBeenCalledWith(
         'demo',
-        { answer: 'En färg i titeln', titles: { s1: 'Blue Christmas – Elvis Presley' }, stats: { right: 1, lockedRight: 1 } },
+        { titles: { s1: 'Blue Christmas – Elvis Presley' }, stats: { right: 1, lockedRight: 1 } },
         {
           u1: { grade: 'right', bonus: 1, points: 5 },
           u2: { grade: 'partial', bonus: 0, points: 2 },

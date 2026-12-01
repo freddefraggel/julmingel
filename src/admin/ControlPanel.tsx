@@ -241,7 +241,7 @@ export function ControlPanel({ eventId, eventName, onChangeEvent }: Props) {
           ) : live.wrapup?.step === 'guess' ? (
             <GuessPanel eventId={eventId} config={config} guests={guests} disabled={busy} save={save} />
           ) : live.wrapup?.step === 'thread' && threadEvent ? (
-            <ThreadRevealPanel eventId={eventId} config={config} reveal={threadReveal} guests={guests} />
+            <ThreadRevealPanel eventId={eventId} config={config} reveal={threadReveal} guests={guests} disabled={busy} save={save} />
           ) : live.wrapup?.step === 'reveal' ? (
             <RevealPanel eventId={eventId} config={config} live={live} guests={guests} disabled={busy} save={save} />
           ) : (

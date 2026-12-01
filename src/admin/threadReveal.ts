@@ -19,6 +19,8 @@ export async function showThreadStep(
   const thread = threadScoreInput(config, answers, grades)
   if (!thread || !secret) throw new Error('Röd tråd saknas')
   const results = threadResults(thread, guests)
-  await writeThreadReveal(eventId, threadRevealOf(config, secret, answers, results), results)
+  // Svaret väntar tills admin trycker Avslöja tråden (revealThreadAnswer).
+  const { titles, stats } = threadRevealOf(config, secret, answers, results)
+  await writeThreadReveal(eventId, titles ? { titles, stats } : { stats }, results)
   await setWrapupStep(eventId, 'thread')
 }

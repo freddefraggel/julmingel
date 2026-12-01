@@ -40,7 +40,6 @@ describe('steget thread (#180)', () => {
     expect(mocked.writeThreadReveal).toHaveBeenCalledWith(
       'demo',
       {
-        answer: 'En färg i titeln',
         titles: { s2: 'Blue Christmas – Elvis Presley' },
         stats: { right: 2, lockedRight: 1 },
       },

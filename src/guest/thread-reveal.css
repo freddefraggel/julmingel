@@ -205,7 +205,21 @@
 
 .thread-reveal__answer .thread-reveal__title {
   opacity: 0;
-  animation: thread-burst 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) 1.5s forwards;
+  animation: thread-burst 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s forwards;
+}
+
+/* Innan admin trycker Avslöja tråden: en pulserande platshållare. */
+.thread-reveal__answer .thread-reveal__title--waiting {
+  opacity: 0.5;
+  letter-spacing: 0.2em;
+  color: var(--color-text-subtle);
+  animation: thread-wait 1.6s ease-in-out infinite;
+}
+
+@keyframes thread-wait {
+  50% {
+    opacity: 0.2;
+  }
 }
 
 @keyframes thread-draw {
