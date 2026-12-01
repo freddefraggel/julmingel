@@ -8,12 +8,20 @@ import { firebase } from './firebase'
  * *Spela låt*: låten startar, men frågan visas inte och tiden går inte.
  * Reglerna tar inte emot svar i det här läget. Med ett uppspelningskommando
  * skrivs live/quiz och live/player/request i samma update(), så att de inte
- * kan glida isär (#148).
+ * kan glida isär (#148). På en trådlåt skrivs också `live/thread/played`
+ * (Röd tråd, #171), räknat med playedAfter() i src/thread.ts.
  */
-export function playSong(eventId: string, songId: string, qId: string, request?: Omit<PlayerRequest, 'at'>): Promise<void> {
+export function playSong(
+  eventId: string,
+  songId: string,
+  qId: string,
+  request?: Omit<PlayerRequest, 'at'>,
+  threadPlayed?: number | null,
+): Promise<void> {
   return update(ref(firebase().db, eventPath(eventId)), {
     'live/quiz': { state: 'playing', songId, qId },
     ...(request ? { 'live/player/request': playerRequestValue(request) } : {}),
+    ...(typeof threadPlayed === 'number' ? { 'live/thread/played': threadPlayed } : {}),
   })
 }
 

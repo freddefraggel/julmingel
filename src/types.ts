@@ -13,7 +13,8 @@ export type Stage = 'lobby' | 'evening' | 'wrapup' | 'done'
 export type QuizState = 'idle' | 'playing' | 'open' | 'closed'
 
 /** Stegen i rättning och avslöjande, `live/wrapup/step`. */
-export type WrapupStep = 'review' | 'guess' | 'reveal'
+/** `thread` (Röd tråd) används bara när `config/thread` finns, mellan `guess` och `reveal`. */
+export type WrapupStep = 'review' | 'guess' | 'thread' | 'reveal'
 
 /** Svarsalternativ i en quizfråga. */
 export type Choice = 'A' | 'B' | 'C' | 'D'
@@ -70,6 +71,8 @@ export type EventConfig = {
   questions?: Record<string, Question>
   /** Uppspelningen: Sonos, Spotify eller manuellt (#148). */
   player?: PlayerConfig
+  /** Röd tråd, valfri. Saknas = ingen tråd (#171). */
+  thread?: ThreadConfig
 }
 
 // ── secret/: bara admin ─────────────────────────────────────────────────────
@@ -84,6 +87,10 @@ export type EventSecret = {
   quizTimes?: Record<string, QuestionTiming>
   /** Hela topplistan före avslöjandet. */
   leaderboard?: Record<string, LeaderboardEntry>
+  /** Röd tråd: facit, godkända formuleringar och titlar (#171). */
+  thread?: ThreadSecret
+  /** Röd tråd: rättning per svarsgrupp, nyckeln är den normaliserade texten (`_tom` för tom text). */
+  threadGrades?: Record<string, ThreadGrade>
 }
 
 // ── live/: admin skriver, alla läser ────────────────────────────────────────
@@ -123,6 +130,8 @@ export type LiveState = {
   answered?: AnsweredCount
   /** Uppspelningens kommando och status, och Sonos-bryggan (#148). */
   player?: LivePlayer
+  /** Röd tråd: spelade trådlåtar och tråd-frågan (#171). */
+  thread?: LiveThread
 }
 
 export type AnsweredCount = { qId: string; count: number; total: number }
@@ -134,6 +143,8 @@ export type EventReveal = {
   numbers?: Partial<Record<GuestClass, Record<GloggNumber, string>>>
   /** Frågans tider, kopierade från secret/quizTimes i rättningen, så att gästen ser sina stjärnor (#142). */
   times?: Record<string, QuestionTiming>
+  /** Röd tråd, kopierad hit i steget `thread` (#171). */
+  thread?: ThreadReveal
 }
 
 // ── Gästernas egna noder ────────────────────────────────────────────────────
@@ -179,6 +190,8 @@ export type GloggOfEvening = {
 export type EventResults = {
   leaderboard?: Record<string, LeaderboardEntry>
   gloggOfEvening?: Partial<Record<GuestClass, GloggOfEvening>>
+  /** Röd tråd per gäst, skrivs i steget `thread` (#171). */
+  thread?: Record<string, ThreadResult>
 }
 
 // ── Hela eventet ────────────────────────────────────────────────────────────
@@ -196,6 +209,8 @@ export type GloggEvent = {
   /** qId → uid → svar */
   answers?: Record<string, Record<string, Answer>>
   guesses?: Record<string, Guess>
+  /** Röd tråd: gästens svar (#171). */
+  threadAnswers?: Record<string, ThreadAnswer>
   results?: EventResults
 }
 
@@ -283,3 +298,61 @@ export type PlayerStatus = {
 export type BridgeStatus = { online: boolean; rooms?: string[]; lastSeen?: ServerTime }
 
 export type LivePlayer = { request?: PlayerRequest; status?: PlayerStatus; bridge?: BridgeStatus }
+
+// ── Röd tråd (#171) ─────────────────────────────────────────────────────────
+// Allt ligger i nya, valfria noder. Ett event utan `config/thread` har ingen tråd.
+
+/** config/thread: trådlåtarna och tiderna. Gäster läser den. */
+export type ThreadConfig = {
+  songIds: Record<string, true>
+  /** Tid för tråd-frågan. */
+  durationMs: number
+  /** Tid per låt i trådmedleyt. */
+  medleyMs: number
+}
+
+/** secret/thread: bara admin, kopieras till reveal/thread i steget `thread`. */
+export type ThreadSecret = {
+  /** Facit, t.ex. ”En färg i titeln”. */
+  answer: string
+  /** Godkända formuleringar, som blir Rätt automatiskt. */
+  accepted?: Record<string, string>
+  /** sId → ”Blue Christmas – Elvis Presley” */
+  titles?: Record<string, string>
+}
+
+export type ThreadGrade = 'right' | 'partial' | 'wrong'
+
+export type ThreadState = 'open' | 'closed' | 'graded'
+
+/** live/thread. Saknas `state` har tråd-frågan inte visats; saknas `played` räknas det som 0. */
+export type LiveThread = Partial<QuestionTiming> & {
+  played?: number
+  state?: ThreadState
+}
+
+/** threadAnswers/{uid}: gästens svar, max 80 tecken. Efter låsning går det inte att ändra. */
+export type ThreadAnswer = {
+  text: string
+  at: ServerTime
+  locked?: true
+  /** live/thread/played när gästen låste. */
+  playedAtLock?: number
+}
+
+/** reveal/thread */
+export type ThreadReveal = {
+  answer: string
+  titles?: Record<string, string>
+  stats: { right: number; lockedRight: number }
+}
+
+/** results/thread/{uid}: rätt svar och låsbonus, `points` = poäng + bonus. */
+export type ThreadResult = {
+  grade: ThreadGrade
+  bonus: number
+  points: number
+}
+
+/** Längsta tillåtna trådsvar, samma gräns som i databasreglerna. */
+export const THREAD_ANSWER_MAX_LENGTH = 80

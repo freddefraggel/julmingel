@@ -46,3 +46,18 @@ export { loadResultsInput, subscribeResults, writeResults, type ResultsInput } f
 export { createEvent, eventExists, subscribeEventIndex, touchEventIndex } from './events'
 export { saveNote, subscribeNotes } from './notes'
 export { newPlayerRequestId, savePlayerConfig, sendPlayerRequest, subscribeLivePlayer, subscribePlayerConfig, writePlayerStatus } from './player'
+export {
+  closeThreadQuestion,
+  lockThreadAnswer,
+  openThreadQuestion,
+  removeThread,
+  saveThread,
+  saveThreadDraft,
+  saveThreadGrades,
+  setThreadDuration,
+  subscribeOwnThreadAnswer,
+  subscribeThreadAnswers,
+  subscribeThreadGrades,
+  subscribeThreadSecret,
+  writeThreadReveal,
+} from './thread'
