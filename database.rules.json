@@ -200,6 +200,14 @@
               ".validate": false
             }
           }
+        },
+
+        "threadAnswers": {
+          "$uid": {
+            ".read": "auth.uid === $uid",
+            ".write": "auth.uid === $uid && newData.exists() && data.child('locked').val() !== true && root.child('events/' + $e + '/config/thread').exists() && root.child('events/' + $e + '/live/stage').val() === 'evening' && (!root.child('events/' + $e + '/live/thread/state').exists() || (root.child('events/' + $e + '/live/thread/state').val() === 'open' && now <= root.child('events/' + $e + '/live/thread/openedAt').val() + root.child('events/' + $e + '/live/thread/durationMs').val()))",
+            ".validate": "newData.child('text').isString() && newData.child('text').val().length <= 80 && newData.child('at').val() === now && (!newData.child('locked').exists() || (newData.child('locked').val() === true && newData.child('text').val().length > 0 && newData.child('playedAtLock').val() === (root.child('events/' + $e + '/live/thread/played').exists() ? root.child('events/' + $e + '/live/thread/played').val() : 0)))"
+          }
         }
       }
     }
