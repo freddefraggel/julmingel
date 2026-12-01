@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { loadResultsInput, writeResults, type ResultsInput } from '../data'
-import { gloggOfEvening, score } from '../scoring'
+import { gloggOfEvening, score, threadScoreInput } from '../scoring'
 import type { EventConfig, Guest, LiveState } from '../types'
 import { Button } from '../ui'
 import { CLASS_LABEL, CLASSES } from './preparation'
@@ -43,7 +43,9 @@ export function RevealPanel({ eventId, config, live, guests, disabled, save }: P
   if (!input || !guests) return <p className="muted">Räknar ut topplistan…</p>
 
   // Samma indata ger samma lista, så en omladdning mitt i avslöjandet hamnar rätt.
-  const rows = score(input.answers, input.correct, input.quizTimes, guests)
+  // Röd tråd räknas med först när tråden är rättad (#179); utan tråd blir listan som förut.
+  const thread = live?.thread?.state === 'graded' ? threadScoreInput(config, input.threadAnswers, input.threadGrades) : undefined
+  const rows = score(input.answers, input.correct, input.quizTimes, guests, thread)
   const glogg = gloggOfEvening(input.ratings, guests, config?.criteria, input.numbers)
   const step = (live?.wrapup?.revealStep ?? null) as RevealStep | null
   const top = rows.slice(0, TOP)
