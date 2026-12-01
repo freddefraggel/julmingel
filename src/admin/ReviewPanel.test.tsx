@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as data from '../data'
+import { stopMedley } from '../medley'
 import * as spotify from '../spotify'
 import type { Answer, Choice, EventConfig, Guest, LiveState } from '../types'
 import { ReviewPanel } from './ReviewPanel'
@@ -207,5 +208,26 @@ describe('Rättning av årtalsfrågor hos admin', () => {
     const nav = screen.getByRole('navigation', { name: 'Alla frågor' })
     expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['1', '2', '3', '4'])
     expect(within(nav).getByRole('button', { name: 'Fråga 2' })).toBeEnabled()
+  })
+})
+
+describe('Röd tråd i rättningen (#177)', () => {
+  it('utan tråd visas inget medley', () => {
+    renderPanel({ stage: 'wrapup', wrapup: { step: 'review', qId: 'q1' } })
+    expect(screen.queryByRole('region', { name: 'Trådmedley' })).toBeNull()
+  })
+
+  it('med tråd finns medleyt med Pausa, Nästa låt och Spela medleyt igen', async () => {
+    const withThread: EventConfig = { ...config, player: { mode: 'sonos' }, thread: { songIds: { s1: true, s2: true }, durationMs: 120_000, medleyMs: 10_000 } }
+    render(<ReviewPanel eventId="medley-review" config={withThread} live={{ stage: 'wrapup', wrapup: { step: 'review', qId: 'q1' } }} guests={guests} disabled={false} save={save} />)
+    const medley = screen.getByRole('region', { name: 'Trådmedley' })
+    expect(within(medley).getByRole('button', { name: 'Pausa' })).toBeDisabled()
+    expect(within(medley).getByRole('button', { name: 'Nästa låt' })).toBeDisabled()
+    fireEvent.click(within(medley).getByRole('button', { name: 'Spela medleyt igen' }))
+    await waitFor(() => expect(mocked.sendPlayerRequest).toHaveBeenCalledWith('medley-review', expect.objectContaining({ action: 'play', songId: 's1', startMs: 30_000 })))
+    await waitFor(() => expect(within(medley).getByRole('button', { name: 'Pausa' })).toBeEnabled())
+    fireEvent.click(within(medley).getByRole('button', { name: 'Pausa' }))
+    await waitFor(() => expect(mocked.sendPlayerRequest).toHaveBeenLastCalledWith('medley-review', expect.objectContaining({ action: 'pause', songId: 's1' })))
+    await act(() => stopMedley('medley-review'))
   })
 })
