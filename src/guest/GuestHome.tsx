@@ -13,6 +13,8 @@ type Props = {
   config: EventConfig | null
   ratings: GuestRatings
   onOpen?: (target: HomeTarget) => void
+  /** Röd tråd-kortet (ThreadCard), under glöggprovningen. Kortet avgör själv om det visas. */
+  thread?: ReactNode
 }
 
 /** Kvällens tre delar på startsidan innan start (docs/design/HemStart.dc.html). */
@@ -37,7 +39,7 @@ export function quizDone(config: EventConfig | null, quiz: LiveState['quiz']): n
  * 2. Hem (docs/design/Hem.dc.html och HemStart.dc.html). Bara det som går att
  * göra just nu, och inget som uppmanar gästen att sitta med mobilen.
  */
-export function GuestHome({ guest, live, config, ratings, onOpen }: Props) {
+export function GuestHome({ guest, live, config, ratings, onOpen, thread }: Props) {
   const stage = live?.stage ?? 'lobby'
 
   if (stage === 'lobby') {
@@ -119,6 +121,8 @@ export function GuestHome({ guest, live, config, ratings, onOpen }: Props) {
           </button>
         )}
       </section>
+
+      {thread}
 
       {stage === 'evening' && questions > 0 && (
         <p className="home-quiz">
