@@ -2,9 +2,17 @@
 
 > **Avvikelse från originalet:** repot heter `julmingel`, så sajten ligger på `https://freddefraggel.github.io/julmingel/`. Överallt där specen nedan säger `/glogg/` gäller `/julmingel/` (Vite `base`, QR-länk, Spotify redirect-URI).
 
-**Status:** Spikad 2026-11-24, uppdaterad 2026-11-25 efter testvarvet , 2026-11-27 och 2026-11-28 · Fredrik Hedberg
+**Status:** Spikad 2026-11-24, uppdaterad 2026-11-25 efter testvarvet , 2026-11-27, 2026-11-28 och 2026-12-01 · Fredrik Hedberg
 **Levande version:** https://claude.ai/artifact/MKN29w97mrS49UYqoebuZp
-**Underlag:** [Kravspec](https://claude.ai/artifact/F2woPSBydp32gg4UvoTQor) · [Designcanvas](https://claude.ai/artifact/9RMonfT3HJ84ksjJFVr3PB) · sammanfattning av designen i [design.md](design.md)
+**Underlag:** [Kravspec](https://claude.ai/artifact/F2woPSBydp32gg4UvoTQor) · [Designcanvas](https://claude.ai/artifact/9RMonfT3HJ84ksjJFVr3PB) · [Design: Röd tråd](https://claude.ai/artifact/8hd7osZPHbE9bM4ZDLtV9C) · sammanfattning av designen i [design.md](design.md)
+
+## Ändrat 2026-12-01
+
+- **Röd tråd.** En ny frågetyp: 4–6 av kvällens låtar har något gemensamt, och gästerna ska i fritext säga vad. Högst en tråd per quiz. Se avsnittet Röd tråd.
+- **Låsning och poäng.** Gästen kan skriva och **låsa** sin gissning när som helst under kvällen. Rätt ger 4 p och delvis rätt 2 p. Den som har låst får +1 p per trådlåt som inte hade spelats, max +3, men bara vid rätt svar. Tråden ger inga stjärnor.
+- **Under kvällen.** Trådlåtarna märks med ”Röd tråd 2/5” när de spelas. Efter sista frågan visas tråd-frågan medan ett trådmedley spelas. Admin rättar svaren grupperade så fort frågan stängs, så att poängen är klara innan rättningen börjar.
+- **Avslöjandet.** Tråden avslöjas i rättningen som ett eget steg, `thread`, mellan gissningssteget och topplistan.
+- **Bakåtkompatibelt.** Allt nytt ligger i nya noder: `config/thread`, `secret/thread`, `secret/threadGrades`, `live/thread`, `threadAnswers`, `reveal/thread` och `results/thread`. Ett event utan `config/thread` fungerar exakt som förut, och ingen befintlig data skrivs om. Databasreglerna får en ny gren, `threadAnswers`. Se Kompatibilitet under Röd tråd.
 
 ## Ändrat 2026-11-28
 
@@ -96,6 +104,8 @@ Allt för en kväll ligger under `/events/{eventId}` och är uppdelat efter vem 
     songs/{sId}: { order, spotifyUri, startMs, secondsPerQuestion }
     questions/{qId}: { songId, order, text, answerType: "text"|"image"|"year",
                        options: { A, B, C, D } }   ← text eller imageId; för "year": { min, max }
+    thread: { songIds: { sId: true },             ← Röd tråd, valfritt; saknas = ingen tråd
+              durationMs, medleyMs }              ← tid för tråd-frågan, ms per låt i medleyt
   assets/{imageId}: "data:image/webp;base64,…"   ← se Bilder
   secret/                                ← bara admin
     joinCode                             ← kvällens lösenord, ligger i QR-koden
@@ -103,23 +113,32 @@ Allt för en kväll ligger under `/events/{eventId}` och är uppdelat efter vem 
     numbers/{class}/{number}: gId       ← serveringsordningen
     quizTimes/{qId}: { openedAt, durationMs }   ← skrivs med live/quiz, för stjärnorna
     leaderboard                          ← hela topplistan före avslöjandet
+    thread: { answer, accepted: { k: "färg i titeln" },   ← Röd tråd: facit och godkända formuleringar
+              titles: { sId: "Blue Christmas – Elvis Presley" } }
+    threadGrades/{key}: "right"|"partial"|"wrong"        ← rättning per svarsgrupp (normaliserad text)
   live/                                  ← admin skriver, alla läser
     stage: "lobby"|"evening"|"wrapup"|"done"   ← kvällens tre lägen + klar
     tasting/{class}: { open, serving, next }   ← oberoende av quizet
     quiz: { state: "idle"|"playing"|"open"|"closed",
             songId, qId, openedAt, durationMs } ← openedAt = ServerValue.TIMESTAMP
-    wrapup: { step: "review"|"guess"|"reveal", qId, revealStep: 0–4 }
+    thread: { played,                            ← Röd tråd: antal trådlåtar som spelats
+              state: "open"|"closed"|"graded",   ← saknas = tråd-frågan inte visad än
+              openedAt, durationMs }
+    wrapup: { step: "review"|"guess"|"thread"|"reveal", qId, revealStep: 0–4 }   ← "thread" bara med config/thread
     answered: { qId, count, total }      ← ”Har svarat x av y”; gäster får inte läsa andras svar
   reveal/                                ← admin kopierar hit vid avslöjande
     correct/{qId}, numbers/{class}/{number}
+    thread: { answer, titles, stats: { right, lockedRight } }   ← skrivs i steget "thread"
   guests/{uid}: { name, class, joinCode, joinedAt }
   ratings/{uid}/{number}/{cId}: 1–5     ← numret inom gästens klass, sparas vid varje tryck
   answers/{qId}/{uid}: { choice, at }    ← choice: "A"–"D", eller heltal för årtal; at = ServerValue.TIMESTAMP
   notes/{uid}/{number}: "fritext"       ← egen anteckning per glögg, max 500 tecken
   guesses/{uid}: { map: { number: gId }, locked }   ← fylls i under provningen, låses i gissningssteget
+  threadAnswers/{uid}: { text, at, locked, playedAtLock }   ← gästens trådsvar, max 80 tecken
   results/                               ← admin beräknar och skriver
     leaderboard/{uid}: { points, stars, rank, name }   ← name: gäster får inte läsa guests/
     gloggOfEvening/{class}: { gId, avg }
+    thread/{uid}: { grade, bonus, points }        ← skrivs i steget "thread"; points ingår i leaderboard
 ```
 
 **Glöggerna utan nummer.** `config/gloggs` saknar nummer, så *Kvällens glögger* kan visa bild och namn i blandad ordning (sorteras på gId, som är slumpmässigt). Ranking och gissning görs på nummer, och kopplingen nummer → glögg finns bara i `secret/` tills avslöjandet.
@@ -171,6 +190,92 @@ alltså 3 poäng för exakt år, 2 för ett år fel, 1 för två år fel och ann
 
 **Pokaler.** Pokalen på startsidan läses från `results/leaderboard/{uid}/rank` och ligger kvar så länge eventet finns i databasen.
 
+## Röd tråd
+
+4–6 av kvällens låtar har något gemensamt, och gästerna svarar i fritext vad det är. Tråden är valfri, och det finns högst en per quiz. Allt ligger i nya noder, så ett event utan tråd fungerar som förut. Design: [Julquiz – Röd tråd](https://claude.ai/artifact/8hd7osZPHbE9bM4ZDLtV9C), sammanfattad i [design.md](design.md).
+
+**Förbered kvällen.** Ett eget kort, *Röd tråd*, under frågorna.
+- I `secret/thread` skriver admin facit (”En färg i titeln”), godkända formuleringar och en titel per trådlåt.
+- I `config/thread` väljer admin låtar, tid för tråd-frågan (standard 120 s) och sekunder per låt i medleyt (standard 10 s).
+- Formuläret varnar om tråden har färre än 4 eller fler än 6 låtar, om quizets första eller sista låt ingår och om två trådlåtar ligger i rad.
+- *Ta bort tråden* tar bort `config/thread` och `secret/thread`.
+- Kvällens maxpoäng ökar med 7.
+
+**Markering.** Gästen läser `config/thread/songIds`. När en trådlåt spelas eller dess frågor visas står ”Röd tråd n/N”. Där är n låtens plats bland trådlåtarna i `order` och N antalet trådlåtar. Låttitlarna ligger bara i `secret/` tills avslöjandet.
+
+**Spelade trådlåtar.** *Spela låt* på en trådlåt skriver också `live/thread/played`, i samma `update()`. Värdet är antalet trådlåtar med `order` till och med den spelade låten, men aldrig lägre än nuvarande värde. Att spela om en låt ändrar alltså inget. Saknas `played` räknas det som 0.
+
+**Gissning och låsning.**
+- Kortet *Röd tråd* på gästens startsida skriver `threadAnswers/{uid} = { text, at }`, max 80 tecken. Som för anteckningarna skrivs det med 600 ms fördröjning.
+- *Lås* skriver samma post med `locked: true` och `playedAtLock` = nuvarande `live/thread/played`. Reglerna kräver att värdet stämmer, så ingen kan låsa med ett påhittat tal.
+- Efter låsning nekas alla skrivningar till posten.
+- Gästen kan skriva utkast och låsa fram till att tråd-frågan stängs.
+
+**Tråd-frågan.**
+- När sista frågan är stängd visar kontrollpanelen *Visa Röd tråd-frågan*. Den skriver `live/thread = { state: "open", openedAt: ServerValue.TIMESTAMP, durationMs, played }` och startar medleyt.
+- Gästen får frågan som ett lager över startsidan, med samma dämpade ljud som en quizfråga. Fältet är förifyllt med utkastet. Den som har låst ser sitt låsta svar.
+- Nedräkningen räknas mot serverns tid, som för vanliga frågor. *+30 s* ökar `durationMs`.
+
+**Trådmedley.** `src/medley.ts` på admin-enheten skickar ett vanligt `live/player/request` (`play`, `songId`, `startMs`) per trådlåt, med `medleyMs` mellan, och `stop` efter sista låten. Bryggan och Spotify-läget behöver ingen ändring. *Pausa*, *Nästa låt* och *Spela medleyt igen* finns i kontrollpanelen och i rättningsläget.
+
+**Rättning när frågan stängs.**
+- När tiden är slut, eller när admin trycker *Stäng och rätta tråden*, skrivs `live/thread/state = "closed"` och rättningsvyn öppnas.
+- Svaren normaliseras: gemener, NFKC, skiljetecken bort och blanksteg ihopslagna. Lika svar blir en grupp.
+- Grupper som matchar en normaliserad godkänd formulering blir *Rätt* automatiskt.
+- Admin trycker *Rätt*, *Delvis* eller *Fel* för varje övrig grupp. Grupper som inte rättas räknas som *Fel*.
+- *Klar – räkna poäng* skriver `secret/threadGrades/{key}` och `live/thread/state = "graded"`. Nyckeln är den normaliserade texten, och tom text blir `_tom`.
+- Rättningsläget kan inte startas förrän tråden är rättad.
+- Admin kan öppna rättningen igen och ändra den så länge steget `thread` inte har visats.
+
+**Poäng.** Med N trådlåtar, och gästens grupp rättad som:
+
+| Rättning | Poäng |
+| --- | --- |
+| Rätt, inte låst | 4 |
+| Rätt, låst | 4 + min(3, N − playedAtLock) |
+| Delvis | 2 |
+| Fel eller inget svar | 0 |
+
+Tråden ger inga stjärnor. `score()` får ett valfritt femte argument, `thread`, med `config/thread`, `threadAnswers` och `threadGrades`. Utan det blir resultatet exakt som i dag. Trådpoängen läggs till `points` i topplistan.
+
+**Avslöjandet.**
+- Rättningen får steget `thread` mellan `guess` och `reveal`, men bara när `config/thread` finns.
+- Admin kopierar då facit och titlar till `reveal/thread`, räknar `stats` och skriver `results/thread/{uid}` för alla gäster.
+- Gästen ser tråden, trådlåtarna med titel, sitt svar och sin poäng.
+- *Spela medleyt igen* finns här.
+
+**Regler.** Nytt i `database.rules.json`. Befintliga grenar ändras inte:
+
+```json
+"threadAnswers": {
+  "$uid": {
+    ".read": "auth.uid === $uid",
+    ".write": "auth.uid === $uid && newData.exists() && data.child('locked').val() !== true && root.child('events/' + $e + 'config/thread').exists() && root.child('events/' + $e + 'live/stage').val() === 'evening' && (!root.child('events/' + $e + 'live/thread/state').exists() || (root.child('events/' + $e + 'live/thread/state').val() === 'open' && now <= root.child('events/' + $e + 'live/thread/openedAt').val() + root.child('events/' + $e + 'live/thread/durationMs').val()))",
+    ".validate": "newData.child('text').isString() && newData.child('text').val().length <= 80 && newData.child('at').val() === now && (!newData.child('locked').exists() || (newData.child('locked').val() === true && newData.child('text').val().length > 0 && newData.child('playedAtLock').val() === (root.child('events/' + $e + 'live/thread/played').exists() ? root.child('events/' + $e + 'live/thread/played').val() : 0)))"
+  }
+}
+```
+
+De befintliga läsreglerna för gäster omfattar `config/thread`, `live/thread`, `reveal/thread` och `results/thread`. Admin-regeln omfattar `secret/thread` och `secret/threadGrades`.
+
+Regeltester:
+- **Godkänns:** utkast före och under tråd-frågan.
+- **Nekas:**
+  - skrivning efter sluttiden
+  - skrivning efter låsning
+  - skrivning utan `config/thread`
+  - låsning med fel `playedAtLock`
+  - text över 80 tecken
+  - skrivning i någon annans post
+  - läsning av `secret/thread`
+
+**Kompatibilitet med befintliga event.** Ett redan upplagt quiz ska fungera och får inte ändras:
+- Inga befintliga noder får nya obligatoriska fält, och inga värden byter betydelse. Det enda nya värdet i en befintlig nod är `wrapup.step = "thread"`, som bara används när `config/thread` finns.
+- Saknas `config/thread` visas inget kort och ingen markering, steget `thread` hoppas över och `score()` räknar som i dag. Ett enhetstest kör `score()` mot en exporterad kopia av det befintliga eventet och jämför med dagens resultat.
+- *Förbered kvällen* skriver bara med `update()` på egna sökvägar (`config/thread`, `secret/thread`). Den använder aldrig `set()` på `config` eller `secret`, så låtar, frågor och facit rörs inte. Tas en låt bort ur `config/songs`, tas den bort ur `config/thread/songIds` i samma `update()`.
+- Ingen migrering behövs. Tråden läggs till i ett befintligt event genom att fylla i kortet *Röd tråd*.
+- Före deploy av nya regler och ny kod: exportera eventet som JSON i Firebase-konsolen och kör regeltesterna i emulatorn mot den exporten.
+
 ## Ljud
 
 Gästens telefon spelar ett kort ljud när något kräver uppmärksamhet. Allt sköts i klienten utifrån `live/`; inget nytt i databasen.
@@ -193,7 +298,7 @@ All behörighet ligger i Firebase-databasreglerna; Firebase-konfigurationen i kl
 | Roll | Inloggning | Får |
 | --- | --- | --- |
 | Admin | Firebase Email/Password-konto, `uid` listat i `/admins` | Läsa och skriva allt i eventet |
-| Gäst | Anonymous Auth + kvällens `joinCode` (i QR-länken) | Läsa `config`, `assets`, `live`, `reveal`, `results` och sina egna `notes` och `guesses`; skriva bara sina egna noder, och bara när respektive läge är öppet |
+| Gäst | Anonymous Auth + kvällens `joinCode` (i QR-länken) | Läsa `config`, `assets`, `live`, `reveal`, `results` och sina egna `notes`, `guesses` och `threadAnswers`; skriva bara sina egna noder, och bara när respektive läge är öppet |
 | Okänd | – | Ingenting |
 
 QR-koden pekar på `https://<användare>.github.io/glogg/#/?e=<eventId>&k=<joinCode>`. Gästen skriver `joinCode` i sin `guests/{uid}`-post, och regeln jämför med `secret/joinCode`, som gästen själv inte kan läsa. Den som saknar koden kommer inte in.
@@ -330,3 +435,18 @@ Varje steg är en milstolpe i GitHub, med issues under.
 6. **Musikquiz:** nästa fråga, timer mot servertid, svar, live-fördelning, Spotify.
 7. **Rättning, gissning och avslöjande:** `score()` med tester, topplista steg för steg, pokaler, Kvällens glögg.
 8. **Härdning:** databasregler med tester, generalrep med riktiga mobiler.
+
+## Uppgifter: Röd tråd
+
+Tio steg, i milstolpen *12. Röd tråd*. Steg 1 skyddar det befintliga eventet och görs först.
+
+1. Exportera det befintliga eventet som JSON och lägg en kopia i testerna. Skriv ett test som kör `score()` mot kopian och jämför med dagens resultat.
+2. Typer och datalager för `config/thread`, `secret/thread`, `secret/threadGrades`, `live/thread`, `threadAnswers`, `reveal/thread` och `results/thread`, i `src/types.ts` och `src/data/`. Allt är valfritt, och saknad tråd betyder ingen tråd.
+3. Databasregler för `threadAnswers`, med tester i emulatorn, också mot det exporterade eventet.
+4. Kortet *Röd tråd* på *Förbered kvällen*: facit, godkända formuleringar, titlar, låtval med varningar, tid och medley. Bara `update()` på egna sökvägar, och en borttagen låt tas bort ur `songIds`.
+5. *Spela låt* skriver `live/thread/played` i samma `update()`. Markeringen ”Röd tråd n/N” på ”Lyssna noga …” och på frågan.
+6. Gästens kort på startsidan: utkast med fördröjning, låsning med bekräftelse och visning av bonusen.
+7. Tråd-frågan: *Visa Röd tråd-frågan*, ett lager hos gästen med förifyllt utkast, nedräkning, *+30 s* och ljud.
+8. `src/medley.ts`: spela trådlåtarna i följd via `live/player/request`, med *Pausa*, *Nästa låt* och *Spela medleyt igen*.
+9. Rättningsvyn: normalisering, gruppering, automatiskt *Rätt*, *Rätt*/*Delvis*/*Fel*, `threadGrades` och `state = "graded"`. Rättningsläget är spärrat tills tråden är rättad. `score()` med tråd, och tester för: inte låst, låst efter 0–5 spelade, *Delvis*, *Fel* och inget svar.
+10. Steget `thread` i rättningen: `reveal/thread`, `results/thread` och gästens avslöjandevy. Generalrep med och utan tråd.
