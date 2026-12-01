@@ -1668,7 +1668,7 @@ button.guess-row {
 .leaderboard__winners {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1873,4 +1873,65 @@ button.guess-row {
 
 .leaderboard__row--hidden .leaderboard__stars {
   display: none;
+}
+
+/* Kvällens glögg: vinnaren per klass, tydligt för alla gäster. */
+.leaderboard__winner--won {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-gold);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-2);
+}
+
+.leaderboard__winner-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.leaderboard__crown {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.leaderboard__winner-body {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.leaderboard__winner-name {
+  min-width: 0;
+  font-family: var(--font-heading);
+  font-size: 26px;
+  line-height: 1.1;
+  color: var(--color-gold);
+  overflow-wrap: anywhere;
+}
+
+.leaderboard__score {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.leaderboard__score b {
+  font-family: var(--font-heading);
+  font-size: 32px;
+  color: var(--color-text);
+}
+
+.leaderboard__score span {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-muted);
 }

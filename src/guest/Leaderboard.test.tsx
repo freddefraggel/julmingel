@@ -80,12 +80,21 @@ describe('Topplistan på mobilen', () => {
     )
     const tasting = screen.getByRole('region', { name: 'Glöggprovning' })
     expect(within(tasting).getByRole('heading', { name: 'Glöggprovning' })).toBeInTheDocument()
-    expect(tasting).toHaveTextContent('VanligPortvinsglöggnr 2 · snitt 4,6 av 5')
-    expect(tasting).toHaveTextContent('AlkoholfriÄppelglöggnr 1 · snitt 4,8 av 5')
+    // Vinnaren i båda klasserna, tydligt och utan glöggens nummer.
+    expect(within(tasting).getByRole('listitem', { name: 'Vinnare vanlig: Portvinsglögg, snitt 4,6 av 5' })).toHaveTextContent('VanligVinnarePortvinsglögg4,6av 5')
+    expect(within(tasting).getByRole('listitem', { name: 'Vinnare alkoholfri: Äppelglögg, snitt 4,8 av 5' })).toBeInTheDocument()
+    expect(tasting).not.toHaveTextContent(/nr \d · snitt/)
     expect(tasting).toHaveTextContent('Gissa glöggen')
     expect(tasting).toHaveTextContent('Du gissade 2 av 2 rätt – snyggt!')
     expect(within(screen.getByRole('region', { name: 'Musikquiz' })).getByRole('heading', { name: 'Musikquiz' })).toBeInTheDocument()
     expect(names()).toEqual(['1Anna9 p0', '2Eva · du2 p0'])
+  })
+
+  it('Kvällens glögg visar båda klasserna för alla, också en klass utan betyg', () => {
+    render(<Leaderboard eventId="demo" uid="u5" guestClass="vanlig" config={config} step={4} final />)
+    act(() => pushResults({ leaderboard: { u5: entry('Eva', 1, 2) }, gloggOfEvening: { vanlig: { gId: 'g1', avg: 4 } } }))
+    const tasting = screen.getByRole('region', { name: 'Glöggprovning' })
+    expect(tasting).toHaveTextContent('AlkoholfriInga betyg')
   })
 
   it('facit för Gissa glöggen visar varje nummer, rätt glögg och vad gästen gissade', () => {
