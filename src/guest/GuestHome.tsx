@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { hasThread } from '../thread'
 import type { EventConfig, Guest, GuestRatings, LiveState } from '../types'
 import { Garland, Snow } from '../ui'
 import { questionNumber } from './QuizLayer'
@@ -40,6 +41,7 @@ export function quizDone(config: EventConfig | null, quiz: LiveState['quiz']): n
  * göra just nu, och inget som uppmanar gästen att sitta med mobilen.
  */
 export function GuestHome({ guest, live, config, ratings, onOpen, thread }: Props) {
+  const withThread = !!thread && hasThread(config)
   const stage = live?.stage ?? 'lobby'
 
   if (stage === 'lobby') {
@@ -122,9 +124,18 @@ export function GuestHome({ guest, live, config, ratings, onOpen, thread }: Prop
         )}
       </section>
 
-      {thread}
-
-      {stage === 'evening' && questions > 0 && (
+      {stage === 'evening' && withThread ? (
+        // Med Röd tråd blir musikquizet ett kort, och tråden en del av det.
+        <section className="card home-card" aria-label="Musikquiz">
+          <span className="home-card__title">Musikquiz</span>
+          {questions > 0 && (
+            <span className="home-card__sub">
+              {done >= questions ? 'Alla frågor klara' : `${done} av ${questions} frågor klara · nästa kan komma när som helst`}
+            </span>
+          )}
+          {thread}
+        </section>
+      ) : stage === 'evening' && questions > 0 && (
         <p className="home-quiz">
           <NoteIcon />
           <span>
