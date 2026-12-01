@@ -9,9 +9,10 @@ import {
   subscribeConfig,
   subscribeGuests,
   subscribeLive,
+  subscribeThreadReveal,
 } from '../data'
-import { stageIndex, STAGES, WRAPUP_STEPS } from '../live'
-import type { EventConfig, Guest, GuestClass, LiveState, Stage } from '../types'
+import { stageIndex, STAGES, wrapupSteps } from '../live'
+import type { EventConfig, Guest, GuestClass, LiveState, Stage, ThreadReveal } from '../types'
 import { Button, Card, Chip, useWakeLock } from '../ui'
 import { SignOutButton } from './AdminGate'
 import { GuessPanel } from './GuessPanel'
@@ -23,6 +24,8 @@ import { ReviewPanel } from './ReviewPanel'
 import { TastingPanel } from './TastingPanel'
 import { canStartWrapup, hasThread, threadGradingOpen } from '../thread'
 import { ThreadGrading } from './ThreadGrading'
+import { showThreadStep } from './threadReveal'
+import { ThreadRevealPanel } from './ThreadRevealPanel'
 
 type Props = {
   eventId: string
@@ -54,6 +57,16 @@ export function ControlPanel({ eventId, eventName, onChangeEvent }: Props) {
     ]
     return () => unsubscribers.forEach((unsubscribe) => unsubscribe())
   }, [eventId])
+
+  // Röd tråd (#180): `reveal/thread` låser rättningen av tråden när steget har visats.
+  const threadEvent = hasThread(config)
+  const [threadReveal, setThreadReveal] = useState<ThreadReveal | null>(null)
+  useEffect(() => {
+    if (!threadEvent) return
+    return subscribeThreadReveal(eventId, setThreadReveal, () => setLostConnection(true))
+  }, [eventId, threadEvent])
+  const threadRevealed = threadEvent && threadReveal !== null
+  const threadStepBlocked = live?.thread?.state !== 'graded' || !guests
 
   /** Kör en skrivning och visar ett fel om den inte går igenom. Ger true om den lyckades. */
   async function save(write: () => Promise<void>): Promise<boolean> {
@@ -175,7 +188,7 @@ export function ControlPanel({ eventId, eventName, onChangeEvent }: Props) {
         <p className="muted">Hämtar kvällen…</p>
       ) : stage === 'evening' && live ? (
         <>
-          {hasThread(config) && <ThreadGrading eventId={eventId} live={live} guests={guests} disabled={busy} save={save} />}
+          {threadEvent && <ThreadGrading eventId={eventId} live={live} guests={guests} revealed={threadRevealed} disabled={busy} save={save} />}
           <div className="control__columns">
             <section className="card control__column" aria-label="Glöggprovning">
               <TastingPanel eventId={eventId} config={config} live={live} guests={guests} disabled={busy} save={save} />
@@ -193,13 +206,15 @@ export function ControlPanel({ eventId, eventName, onChangeEvent }: Props) {
         </>
       ) : (stage === 'wrapup' || stage === 'done') && live ? (
         <>
-        {hasThread(config) && threadGradingOpen(live) && (
-          <ThreadGrading eventId={eventId} live={live} guests={guests} disabled={busy} save={save} />
+        {threadEvent && threadGradingOpen(live, threadRevealed) && (
+          <ThreadGrading eventId={eventId} live={live} guests={guests} revealed={threadRevealed} disabled={busy} save={save} />
         )}
         <Card className="control__wrapup">
           <div role="tablist" aria-label="Rättning och avslöjande" className="tabs">
-            {WRAPUP_STEPS.map((s) => {
+            {wrapupSteps(config).map((s) => {
               const selected = stage === 'done' ? s.step === 'done' : (live.wrapup?.step ?? 'review') === s.step
+              // Röd tråd (#180): steget skriver reveal/thread och results/thread innan det sätts.
+              const thread = s.step === 'thread'
               return (
                 <button
                   key={s.step}
@@ -207,18 +222,26 @@ export function ControlPanel({ eventId, eventName, onChangeEvent }: Props) {
                   role="tab"
                   aria-selected={selected}
                   className="tabs__tab"
-                  disabled={busy}
-                  onClick={() => void save(() => setWrapupStep(eventId, s.step))}
+                  disabled={busy || (thread && threadStepBlocked)}
+                  aria-describedby={thread && threadStepBlocked ? 'wrapup-hint-thread' : undefined}
+                  onClick={() => void save(() => (thread && guests ? showThreadStep(eventId, config, guests) : setWrapupStep(eventId, s.step)))}
                 >
                   {s.label}
                 </button>
               )
             })}
           </div>
+          {threadEvent && threadStepBlocked && stage === 'wrapup' && (
+            <p id="wrapup-hint-thread" className="muted control__stage-hint">
+              Röd tråd kan visas när tråden är rättad.
+            </p>
+          )}
           {stage === 'done' ? (
             <p className="quiz-panel__done">Kvällen är klar. Gästerna ser sin pokal och topplistan.</p>
           ) : live.wrapup?.step === 'guess' ? (
             <GuessPanel eventId={eventId} config={config} guests={guests} disabled={busy} save={save} />
+          ) : live.wrapup?.step === 'thread' && threadEvent ? (
+            <ThreadRevealPanel eventId={eventId} config={config} reveal={threadReveal} guests={guests} />
           ) : live.wrapup?.step === 'reveal' ? (
             <RevealPanel eventId={eventId} config={config} live={live} guests={guests} disabled={busy} save={save} />
           ) : (

@@ -7,10 +7,12 @@ import {
   lockBonus,
   normalizeThreadAnswer,
   playedAfter,
+  splitThreadTitle,
   threadGradeKey,
   threadGradesToSave,
   threadGradingOpen,
   threadPosition,
+  threadRevealOf,
   threadSongIds,
 } from './thread'
 import type { EventConfig } from './types'
@@ -140,6 +142,13 @@ describe('rättningen av tråden (#178)', () => {
     expect(threadGradingOpen({ stage: 'done' })).toBe(false)
   })
 
+  it('när reveal/thread finns är rättningen låst för gott, även i ett tidigare steg (#180)', () => {
+    expect(threadGradingOpen({ stage: 'evening' }, true)).toBe(false)
+    expect(threadGradingOpen({ stage: 'wrapup', wrapup: { step: 'review' } }, true)).toBe(false)
+    expect(threadGradingOpen({ stage: 'wrapup', wrapup: { step: 'guess' } }, true)).toBe(false)
+    expect(threadGradingOpen({ stage: 'wrapup', wrapup: { step: 'guess' } }, false)).toBe(true)
+  })
+
   it('rättningsläget startas utan tråd som förut, med tråd först när den är rättad', () => {
     expect(canStartWrapup({ songs: config.songs }, { thread: undefined })).toBe(true)
     expect(canStartWrapup(null, null)).toBe(true)
@@ -147,5 +156,40 @@ describe('rättningen av tråden (#178)', () => {
     expect(canStartWrapup(config, { thread: { state: 'open' } })).toBe(false)
     expect(canStartWrapup(config, { thread: { state: 'closed' } })).toBe(false)
     expect(canStartWrapup(config, { thread: { state: 'graded' } })).toBe(true)
+  })
+})
+
+describe('avslöjandet av tråden (#180)', () => {
+  const secret = {
+    answer: 'En färg i titeln',
+    accepted: { a: 'färger' },
+    titles: { s2: 'Blue Christmas – Elvis Presley', s4: '  ', s6: 'Purple Rain – Prince', s3: 'Inte en trådlåt' },
+  }
+
+  it('facit, titlar för trådlåtarna och stats: rätt och låsta med rätt', () => {
+    const answers = { u1: { locked: true as const }, u2: {}, u3: { locked: true as const }, u4: { locked: true as const } }
+    const results = {
+      u1: { grade: 'right' as const },
+      u2: { grade: 'right' as const },
+      u3: { grade: 'partial' as const },
+      u4: { grade: 'wrong' as const },
+      u5: { grade: 'wrong' as const },
+    }
+    expect(threadRevealOf(config, secret, answers, results)).toEqual({
+      answer: 'En färg i titeln',
+      titles: { s2: 'Blue Christmas – Elvis Presley', s6: 'Purple Rain – Prince' },
+      stats: { right: 2, lockedRight: 1 },
+    })
+  })
+
+  it('utan titlar och utan gäster blir det inga titlar och inga rätt', () => {
+    const reveal = threadRevealOf(config, { answer: 'X' }, null, {})
+    expect(reveal).toEqual({ answer: 'X', stats: { right: 0, lockedRight: 0 } })
+    expect(reveal).not.toHaveProperty('titles')
+  })
+
+  it('delar titel och artist vid tankstrecket', () => {
+    expect(splitThreadTitle('Blue Christmas – Elvis Presley')).toEqual({ title: 'Blue Christmas', artist: 'Elvis Presley' })
+    expect(splitThreadTitle('Yellow')).toEqual({ title: 'Yellow', artist: null })
   })
 })

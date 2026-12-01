@@ -1,6 +1,6 @@
 // Röd tråd (#171): rena hjälpfunktioner som delas av admin och gäst.
 // Poängen räknas i src/scoring.ts (threadPoints).
-import type { EventConfig, LiveState, ThreadAnswer, ThreadConfig, ThreadGrade, ThreadSecret } from './types'
+import type { EventConfig, LiveState, ThreadAnswer, ThreadConfig, ThreadGrade, ThreadResult, ThreadReveal, ThreadSecret } from './types'
 
 /** Trådlåtarnas id i quizets ordning (`config/songs/{sId}/order`). Låtar som inte finns hoppas över. */
 export function threadSongIds(config: Pick<EventConfig, 'songs' | 'thread'> | null | undefined): string[] {
@@ -117,10 +117,12 @@ export function threadGradesToSave(
 
 /**
  * Om rättningen av tråden fortfarande får ändras: tills steget `thread` har
- * visats, vilket här tolkas som att steget `thread` eller något senare steg
- * (`reveal`, kvällen klar) är valt.
+ * visats. När `reveal/thread` finns (`revealed`, #180) är rättningen låst för
+ * gott, även om admin går tillbaka till ett tidigare steg. Steget `thread`,
+ * `reveal` och kvällen klar låser den också.
  */
-export function threadGradingOpen(live: Pick<LiveState, 'stage' | 'wrapup'> | null | undefined): boolean {
+export function threadGradingOpen(live: Pick<LiveState, 'stage' | 'wrapup'> | null | undefined, revealed = false): boolean {
+  if (revealed) return false
   if (live?.stage === 'done') return false
   if (live?.stage !== 'wrapup') return true
   const step = live.wrapup?.step
@@ -133,4 +135,37 @@ export function canStartWrapup(
   live: Pick<LiveState, 'thread'> | null | undefined,
 ): boolean {
   return !hasThread(config) || live?.thread?.state === 'graded'
+}
+
+/**
+ * `reveal/thread` i steget `thread` (#180): facit och trådlåtarnas titlar från
+ * `secret/thread`, och `stats` räknat på resultatet per gäst. `right` är antalet
+ * gäster med Rätt, `lockedRight` hur många av dem som hade låst. Titlar för
+ * låtar som inte är trådlåtar, eller tomma titlar, kommer inte med.
+ */
+export function threadRevealOf(
+  config: Pick<EventConfig, 'songs' | 'thread'> | null | undefined,
+  secret: Pick<ThreadSecret, 'answer' | 'titles'>,
+  answers: Record<string, Pick<ThreadAnswer, 'locked'>> | null | undefined,
+  results: Record<string, Pick<ThreadResult, 'grade'>>,
+): ThreadReveal {
+  const titles: Record<string, string> = {}
+  for (const sId of threadSongIds(config)) {
+    const title = secret.titles?.[sId]?.trim()
+    if (title) titles[sId] = title
+  }
+  const right = Object.keys(results).filter((uid) => results[uid]!.grade === 'right')
+  const reveal: ThreadReveal = {
+    answer: secret.answer,
+    stats: { right: right.length, lockedRight: right.filter((uid) => answers?.[uid]?.locked === true).length },
+  }
+  if (Object.keys(titles).length > 0) reveal.titles = titles
+  return reveal
+}
+
+/** ”Blue Christmas – Elvis Presley” → titel och artist. Utan tankstreck blir hela texten titel. */
+export function splitThreadTitle(text: string): { title: string; artist: string | null } {
+  const at = text.lastIndexOf(' – ')
+  if (at < 0) return { title: text.trim(), artist: null }
+  return { title: text.slice(0, at).trim(), artist: text.slice(at + 3).trim() || null }
 }

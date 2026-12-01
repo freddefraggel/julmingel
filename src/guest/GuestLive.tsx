@@ -12,6 +12,7 @@ import { GuestMessage } from './GuestMessage'
 import { useQuizLayer } from './QuizLayer'
 import { Rate } from './Rate'
 import { Review } from './Review'
+import { ThreadReveal } from './ThreadReveal'
 import { useThreadLayer } from './ThreadLayer'
 import { ThreadCard } from './ThreadCard'
 
@@ -132,6 +133,8 @@ export function GuestLive({ eventId, uid, guest: initialGuest }: Props) {
           step={live?.wrapup?.revealStep ?? null}
           final={false}
         />
+      ) : step === 'thread' ? (
+        <ThreadReveal eventId={eventId} uid={uid} config={config} />
       ) : step === 'review' && live ? (
         <Review eventId={eventId} uid={uid} config={config} live={live} />
       ) : view === 'ranka' ? (
