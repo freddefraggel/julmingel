@@ -1,5 +1,6 @@
 // Hjälpfunktioner för live/: kvällens tre lägen (#55). Rena funktioner utan Firebase.
-import type { LiveState, QuestionTiming, Stage, WrapupStep } from './types'
+import { hasThread } from './thread'
+import type { EventConfig, LiveState, QuestionTiming, Stage, WrapupStep } from './types'
 
 /** Kvällens tre lägen i ordning, som knapparna överst i kontrollpanelen. */
 export const STAGES: readonly { stage: Exclude<Stage, 'done'>; label: string }[] = [
@@ -15,6 +16,16 @@ export const WRAPUP_STEPS: readonly { step: WrapupStep | 'done'; label: string }
   { step: 'reveal', label: 'Avslöjande' },
   { step: 'done', label: 'Klart' },
 ]
+
+/**
+ * Stegen för kvällen (#180): med Röd tråd kommer steget `thread` mellan
+ * gissningen och avslöjandet. Utan tråd är det WRAPUP_STEPS som förut.
+ */
+export function wrapupSteps(config: Pick<EventConfig, 'songs' | 'thread'> | null | undefined): readonly { step: WrapupStep | 'done'; label: string }[] {
+  if (!hasThread(config)) return WRAPUP_STEPS
+  const at = WRAPUP_STEPS.findIndex((s) => s.step === 'reveal')
+  return [...WRAPUP_STEPS.slice(0, at), { step: 'thread', label: 'Röd tråd' }, ...WRAPUP_STEPS.slice(at)]
+}
 
 /** Platsen i ordningen: innan start 0, kvällen 1, avslutningen och klart 2. undefined utan live/. */
 export function stageIndex(stage: Stage | undefined): number {

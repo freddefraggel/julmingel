@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { quizTiming, stageChanges, stageIndex, wrapupStepChanges } from './live'
+import { quizTiming, stageChanges, stageIndex, WRAPUP_STEPS, wrapupStepChanges, wrapupSteps } from './live'
 
 describe('stageChanges', () => {
   it('innan start och kvällen pågår skriver bara läget', () => {
@@ -43,5 +43,21 @@ describe('quizTiming', () => {
       durationMs: 20,
     })
     expect(quizTiming(null)).toBeNull()
+  })
+})
+
+describe('wrapupSteps (#180)', () => {
+  const song = (order: number) => ({ order, spotifyUri: 'spotify:track:x', startMs: 0, secondsPerQuestion: 20 })
+
+  it('utan tråd: guess → reveal som förut', () => {
+    expect(wrapupSteps({ songs: { s1: song(1) } })).toBe(WRAPUP_STEPS)
+    expect(wrapupSteps(null).map((s) => s.step)).toEqual(['review', 'guess', 'reveal', 'done'])
+  })
+
+  it('med tråd: steget thread mellan guess och reveal', () => {
+    const steps = wrapupSteps({ songs: { s1: song(1) }, thread: { songIds: { s1: true }, durationMs: 1, medleyMs: 1 } })
+    expect(steps.map((s) => s.step)).toEqual(['review', 'guess', 'thread', 'reveal', 'done'])
+    expect(steps.find((s) => s.step === 'thread')?.label).toBe('Röd tråd')
+    expect(WRAPUP_STEPS.map((s) => s.step)).toEqual(['review', 'guess', 'reveal', 'done'])
   })
 })

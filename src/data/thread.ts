@@ -1,4 +1,4 @@
-import { ref, serverTimestamp, set, update } from 'firebase/database'
+import { get, ref, serverTimestamp, set, update } from 'firebase/database'
 import type { ThreadAnswer, ThreadConfig, ThreadGrade, ThreadReveal, ThreadResult, ThreadSecret } from '../types'
 import { THREAD_ANSWER_MAX_LENGTH } from '../types'
 import { eventPath, subscribe, type OnError } from './db'
@@ -97,4 +97,19 @@ export function saveThreadGrades(eventId: string, grades: Record<string, ThreadG
 /** Steget `thread` i rättningen: facit och titlar till `reveal/thread`, och resultatet per gäst. */
 export function writeThreadReveal(eventId: string, reveal: ThreadReveal, results: Record<string, ThreadResult>): Promise<void> {
   return update(ref(firebase().db, eventPath(eventId)), { 'reveal/thread': reveal, 'results/thread': results })
+}
+
+/** Steget `thread` (#180): facit och titlar, gästernas svar och rättningen, lästa en gång av admin. */
+export async function loadThreadRevealInput(
+  eventId: string,
+): Promise<{ secret: ThreadSecret | null; answers: Record<string, ThreadAnswer>; grades: Record<string, ThreadGrade> }> {
+  const db = firebase().db
+  const read = (...parts: string[]) => get(ref(db, eventPath(eventId, ...parts))).then((s) => s.val())
+  const [secret, answers, grades] = await Promise.all([read('secret', 'thread'), read('threadAnswers'), read('secret', 'threadGrades')])
+  return { secret: secret ?? null, answers: answers ?? {}, grades: grades ?? {} }
+}
+
+/** `reveal/thread`, eller null innan steget `thread` har visats. */
+export function subscribeThreadReveal(eventId: string, callback: (reveal: ThreadReveal | null) => void, onError?: OnError): () => void {
+  return subscribe<ThreadReveal>(eventPath(eventId, 'reveal', 'thread'), callback, onError)
 }

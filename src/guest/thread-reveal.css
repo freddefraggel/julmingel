@@ -1,0 +1,189 @@
+/* Röd tråd avslöjas (#180, artboard Avslojande.dc.html). Delas av gästens och admins vy. */
+.thread-icon path {
+  stroke: var(--color-red);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.thread-reveal {
+  gap: 18px;
+}
+
+.thread-reveal__eyebrow {
+  color: var(--color-rose);
+}
+
+.thread-reveal__answer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  text-align: center;
+}
+
+.thread-reveal__lead {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.thread-reveal__title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 38px;
+  font-weight: 700;
+  line-height: 1.08;
+  color: var(--color-gold);
+  overflow-wrap: anywhere;
+}
+
+.thread-songs {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.thread-songs__song {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 16px;
+}
+
+.thread-songs__song + .thread-songs__song {
+  border-top: 1px solid var(--color-surface-2);
+}
+
+.thread-songs__number {
+  flex-shrink: 0;
+  width: 48px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--color-text-subtle);
+}
+
+.thread-songs__title {
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.thread-songs__artist {
+  margin-left: auto;
+  text-align: right;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.thread-result {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: var(--radius-lg);
+  border: 2px solid var(--color-border);
+}
+
+.thread-result--right {
+  border-color: var(--color-green);
+}
+
+.thread-result--partial {
+  border-color: var(--color-gold);
+}
+
+.thread-result__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.thread-result__grade {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--color-rose);
+}
+
+.thread-result--right .thread-result__grade {
+  color: var(--color-green);
+}
+
+.thread-result--partial .thread-result__grade {
+  color: var(--color-gold);
+}
+
+.thread-result__text {
+  font-family: var(--font-heading);
+  font-size: 22px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.thread-result__text--empty {
+  font-family: var(--font-body);
+  font-size: 16px;
+  color: var(--color-text-muted);
+}
+
+.thread-result__points {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-surface-2);
+  font-size: 14px;
+}
+
+.thread-result__points > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.thread-result__points dd {
+  margin: 0;
+  font-weight: 800;
+}
+
+.thread-result__total {
+  margin-top: 4px;
+  font-size: 16px;
+  color: var(--color-gold);
+}
+
+.thread-result__total dt {
+  font-weight: 800;
+}
+
+.thread-result__total dd {
+  font-family: var(--font-heading);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.thread-reveal__stats {
+  margin: auto 0 0;
+  text-align: center;
+  font-size: 14px;
+}
+
+/* Admin: steget `thread` i kontrollpanelen. */
+.thread-reveal-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.thread-reveal-panel__stats {
+  margin: 0;
+  text-align: center;
+  font-weight: 700;
+}

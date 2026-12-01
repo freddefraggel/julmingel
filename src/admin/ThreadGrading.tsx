@@ -9,6 +9,8 @@ type Props = {
   eventId: string
   live: LiveState | null
   guests: Record<string, Guest> | null
+  /** `reveal/thread` finns: steget `thread` har visats och rättningen är låst (#180). */
+  revealed?: boolean
   disabled: boolean
   save: (write: () => Promise<void>) => Promise<boolean>
 }
@@ -28,7 +30,7 @@ const lockedLabel = (n: number) => (n === 1 ? '1 låst' : `${n} låsta`)
  * rättad (`graded`) visas en sammanfattning med *Ändra rättningen*, tills
  * steget `thread` visas.
  */
-export function ThreadGrading({ eventId, live, guests, disabled, save }: Props) {
+export function ThreadGrading({ eventId, live, guests, revealed = false, disabled, save }: Props) {
   const [answers, setAnswers] = useState<Record<string, ThreadAnswer>>({})
   const [secret, setSecret] = useState<ThreadSecret | null>(null)
   const [saved, setSaved] = useState<Record<string, ThreadGrade>>({})
@@ -66,7 +68,7 @@ export function ThreadGrading({ eventId, live, guests, disabled, save }: Props) 
   }
 
   if (state === 'graded') {
-    const open = threadGradingOpen(live)
+    const open = threadGradingOpen(live, revealed)
     return (
       <section className="card thread-grading thread-grading--done" aria-label="Röd tråd">
         <div className="thread-grading__done-text">

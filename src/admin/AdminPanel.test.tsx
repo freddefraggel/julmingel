@@ -42,6 +42,9 @@ vi.mock('../data', () => ({
   subscribeThreadGrades: vi.fn(() => () => {}),
   saveThreadGrades: vi.fn(),
   closeThreadQuestion: vi.fn(),
+  subscribeThreadReveal: vi.fn(() => () => {}),
+  loadThreadRevealInput: vi.fn(),
+  writeThreadReveal: vi.fn(),
 }))
 
 const mocked = vi.mocked(data)
@@ -330,6 +333,93 @@ describe('kontrollpanelen', () => {
     it('rättningsvyn visas i kontrollpanelen när tråd-frågan har stängts', async () => {
       await openPanel({ stage: 'evening', thread: { state: 'closed' } }, withThread)
       expect(screen.getByRole('region', { name: 'Rätta Röd tråd' })).toBeInTheDocument()
+    })
+  })
+
+  describe('Röd tråd i avslöjandet (#180)', () => {
+    const song = (order: number) => ({ order, spotifyUri: 'spotify:track:x', startMs: 0, secondsPerQuestion: 20 })
+    const withThread: Partial<EventConfig> = {
+      songs: { s1: song(1), s2: song(2), s3: song(3) },
+      questions: {},
+      thread: { songIds: { s1: true, s3: true }, durationMs: 120_000, medleyMs: 10_000 },
+    }
+    const reveal = { answer: 'En färg i titeln', titles: { s1: 'Blue Christmas – Elvis Presley' }, stats: { right: 2, lockedRight: 1 } }
+
+    function threadRevealed(value: typeof reveal | null) {
+      mocked.subscribeThreadReveal.mockImplementation((_e, callback) => {
+        callback(value)
+        return () => {}
+      })
+    }
+
+    beforeEach(() => {
+      threadRevealed(null)
+      mocked.writeThreadReveal.mockResolvedValue(undefined)
+      mocked.loadThreadRevealInput.mockResolvedValue({
+        secret: { answer: 'En färg i titeln', titles: { s1: 'Blue Christmas – Elvis Presley' } },
+        answers: { u1: { text: 'färg i titeln', at: 1, locked: true, playedAtLock: 1 }, u2: { text: 'vinter', at: 1 } },
+        grades: { 'färg i titeln': 'right', vinter: 'partial' },
+      })
+    })
+
+    const tabNames = () => within(screen.getByRole('tablist', { name: 'Rättning och avslöjande' })).getAllByRole('tab').map((t) => t.textContent)
+
+    it('utan tråd går stegen från Gissa glöggen direkt till Avslöjande, och inget läses eller skrivs för tråden', async () => {
+      await openPanel({ stage: 'wrapup', wrapup: { step: 'guess' } })
+      expect(tabNames()).toEqual(['Rättning', 'Gissa glöggen', 'Avslöjande', 'Klart'])
+      expect(mocked.subscribeThreadReveal).not.toHaveBeenCalled()
+      expect(mocked.writeThreadReveal).not.toHaveBeenCalled()
+    })
+
+    it('med tråd kommer Röd tråd mellan Gissa glöggen och Avslöjande; inget skrivs till reveal/thread förrän steget väljs', async () => {
+      await openPanel({ stage: 'wrapup', wrapup: { step: 'guess' }, thread: { state: 'graded' } }, withThread)
+      expect(tabNames()).toEqual(['Rättning', 'Gissa glöggen', 'Röd tråd', 'Avslöjande', 'Klart'])
+      expect(mocked.loadThreadRevealInput).not.toHaveBeenCalled()
+      expect(mocked.writeThreadReveal).not.toHaveBeenCalled()
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Röd tråd' }))
+      await waitFor(() => expect(mocked.setWrapupStep).toHaveBeenCalledWith('demo', 'thread'))
+      expect(mocked.writeThreadReveal).toHaveBeenCalledWith(
+        'demo',
+        { answer: 'En färg i titeln', titles: { s1: 'Blue Christmas – Elvis Presley' }, stats: { right: 1, lockedRight: 1 } },
+        {
+          u1: { grade: 'right', bonus: 1, points: 5 },
+          u2: { grade: 'partial', bonus: 0, points: 2 },
+          u3: { grade: 'wrong', bonus: 0, points: 0 },
+        },
+      )
+    })
+
+    it('Röd tråd kan inte väljas medan rättningen av tråden är öppen igen', async () => {
+      await openPanel({ stage: 'wrapup', wrapup: { step: 'guess' }, thread: { state: 'closed' } }, withThread)
+      const tab = screen.getByRole('tab', { name: 'Röd tråd' })
+      expect(tab).toBeDisabled()
+      expect(tab).toHaveAccessibleDescription('Röd tråd kan visas när tråden är rättad.')
+    })
+
+    it('i steget visas tråden, hur många som hittade den och trådmedleyt', async () => {
+      threadRevealed(reveal)
+      await openPanel({ stage: 'wrapup', wrapup: { step: 'thread' }, thread: { state: 'graded' } }, withThread)
+      expect(screen.getByRole('tab', { name: 'Röd tråd' })).toHaveAttribute('aria-selected', 'true')
+      expect(await screen.findByRole('heading', { name: 'En färg i titeln' })).toBeInTheDocument()
+      expect(screen.getByText('2 av 3 hittade tråden · 1 låste tidigt och hade rätt')).toBeInTheDocument()
+      expect(screen.getByText('Blue Christmas')).toBeInTheDocument()
+      expect(within(screen.getByRole('region', { name: 'Trådmedley' })).getByRole('button', { name: 'Spela medleyt igen' })).toBeInTheDocument()
+    })
+
+    it('rättningen kan ändras före steget, men inte när reveal/thread finns – inte ens i ett tidigare steg', async () => {
+      await openPanel({ stage: 'wrapup', wrapup: { step: 'guess' }, thread: { state: 'graded' } }, withThread)
+      expect(screen.getByRole('button', { name: 'Ändra rättningen' })).toBeInTheDocument()
+      cleanup()
+
+      threadRevealed(reveal)
+      await openPanel({ stage: 'wrapup', wrapup: { step: 'guess' }, thread: { state: 'graded' } }, withThread)
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Ändra rättningen' })).not.toBeInTheDocument())
+      cleanup()
+
+      await openPanel({ stage: 'evening', thread: { state: 'graded' } }, withThread)
+      await waitFor(() => expect(screen.getByRole('region', { name: 'Röd tråd' })).toHaveTextContent('rättningen är låst'))
+      expect(screen.queryByRole('button', { name: 'Ändra rättningen' })).not.toBeInTheDocument()
     })
   })
 })
