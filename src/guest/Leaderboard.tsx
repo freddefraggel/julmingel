@@ -74,17 +74,33 @@ export function Leaderboard({ eventId, uid, guestClass, config, step, final, onB
               <ul className="leaderboard__winners">
                 {CLASSES.map((c) => {
                   const winner = results.gloggOfEvening?.[c]
-                  if (!winner) return null
-                  const number = Object.entries(cleanMap(reveal.numbers?.[c])).find(([, gId]) => gId === winner.gId)?.[0]
+                  // Båda klasserna visas för alla gäster, också en klass utan betyg.
+                  const hasGloggs = Object.values(config?.gloggs ?? {}).some((g) => g.class === c)
+                  if (!winner && !hasGloggs) return null
+                  if (!winner) {
+                    return (
+                      <li key={c} className="leaderboard__winner">
+                        <span className="leaderboard__class">{CLASS_LABEL[c]}</span>
+                        <span className="muted">Inga betyg</span>
+                      </li>
+                    )
+                  }
                   const name = config?.gloggs?.[winner.gId]?.name ?? 'Okänd glögg'
                   const avg = winner.avg.toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
                   return (
-                    <li key={c} className="leaderboard__winner">
-                      <span className="leaderboard__class">{CLASS_LABEL[c]}</span>
-                      <span className="leaderboard__winner-text">
-                        <strong>{name}</strong>
-                        <span className="muted">
-                          {number ? `nr ${number} · ` : ''}snitt {avg} av 5
+                    <li key={c} className="leaderboard__winner leaderboard__winner--won" aria-label={`Vinnare ${CLASS_LABEL[c].toLowerCase()}: ${name}, snitt ${avg} av 5`}>
+                      <span className="leaderboard__winner-top">
+                        <span className="leaderboard__class">{CLASS_LABEL[c]}</span>
+                        <span className="chip chip--gold leaderboard__crown">
+                          <TrophyIcon />
+                          Vinnare
+                        </span>
+                      </span>
+                      <span className="leaderboard__winner-body">
+                        <strong className="leaderboard__winner-name">{name}</strong>
+                        <span className="leaderboard__score">
+                          <b>{avg}</b>
+                          <span>av 5</span>
                         </span>
                       </span>
                     </li>
@@ -168,5 +184,15 @@ export function Leaderboard({ eventId, uid, guestClass, config, step, final, onB
         </section>
       )}
     </main>
+  )
+}
+
+/** Liten pokal i Vinnare-etiketten. */
+function TrophyIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z" />
+      <path d="M17 6h3a3 3 0 0 1-3 4M7 6H4a3 3 0 0 0 3 4" />
+    </svg>
   )
 }
