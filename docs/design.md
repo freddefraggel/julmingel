@@ -63,3 +63,19 @@ Admin-enheten, 1280×800:
 | Gäst – rättning | Rätt år, eget svar (”ett år ifrån”), tidslinje med poängzonerna runt rätt år och markeringar för Du och Rätt, poäng och stjärnor, gästernas snitt | 390×844 |
 | Admin – skapa årtalsfråga | *Förbered kvällen*: svarstypen Text (A–D), Bild (A–D) eller Årtal; tidslinjens start och slut, rätt år, förhandsvisning av tidslinjen | 720×900 |
 | Admin – svar i realtid | Staplar per år med rätt år markerat, antal exakt rätt, antal som får poäng (±2 år) och snittgissning | 720×600 |
+
+## Röd tråd
+
+Röd tråd har en egen canvas: [Julquiz – Röd tråd](https://claude.ai/artifact/8hd7osZPHbE9bM4ZDLtV9C). Skärmarna finns inte i `design/`, så canvasen är referensen. Gästen kan gissa och låsa när som helst, svarar efter sista frågan och får tråden avslöjad sist. Admin väljer tråd och låtar, spelar trådmedleyt och rättar svaren i grupper när frågan stängs.
+
+| Skärm | Innehåll | Storlek |
+| --- | --- | --- |
+| Gäst – startsidan med Röd tråd-kortet | Kortet *Röd tråd* med utkast, *Lås* och vad låsningen ger i bonus | 390×844 |
+| Gäst – trådlåt spelas | ”Lyssna noga …” med markeringen ”Röd tråd n/N” | 390×844 |
+| Gäst – Röd tråd-frågan efter sista frågan | Lager över startsidan med förifyllt utkast (eller låst svar) och glöggkopp-timer | 390×844 |
+| Gäst – tråden avslöjas | Tråden, trådlåtarna med titel, gästens svar och poäng | 390×844 |
+| Admin – Förbered kvällen: Röd tråd | Facit, godkända formuleringar, låtval med titlar och varningar, tid för frågan och sekunder per låt i medleyt | 720×960 |
+| Admin – tråd-frågan pågår, trådmedley | Nedräkning, *+30 s*, medleyt med *Pausa*, *Nästa låt* och *Spela medleyt igen* | 720×640 |
+| Admin – rätta tråden när frågan stängs | Svaren grupperade, automatiskt *Rätt* för godkända formuleringar, *Rätt*/*Delvis*/*Fel* per grupp och *Klar – räkna poäng* | 720×900 |
+
+Poängen visas som Rätt 4 p, Delvis 2 p och Fel eller inget svar 0 p. Låsbonusen ges bara vid Rätt: +1 p per trådlåt som inte hade spelats när gästen låste, max +3. Med 5 trådlåtar ger låsning efter 2 spelade 7 p, efter 3 spelade 6 p, efter 4 spelade 5 p och efter alla 4 p.
