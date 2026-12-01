@@ -1,0 +1,169 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`score() mot det befintliga eventet (#170) > kvällens maxpoäng är som före Röd tråd 1`] = `110`;
+
+exports[`score() mot det befintliga eventet (#170) > topplistan är som före Röd tråd 1`] = `
+[
+  {
+    "name": "David",
+    "points": 82,
+    "rank": 1,
+    "stars": 36,
+    "uid": "g04",
+  },
+  {
+    "name": "Anna",
+    "points": 81,
+    "rank": 2,
+    "stars": 58,
+    "uid": "g01",
+  },
+  {
+    "name": "Lars",
+    "points": 81,
+    "rank": 3,
+    "stars": 53,
+    "uid": "g12",
+  },
+  {
+    "name": "Cecilia",
+    "points": 79,
+    "rank": 4,
+    "stars": 53,
+    "uid": "g03",
+  },
+  {
+    "name": "Hampus",
+    "points": 75,
+    "rank": 5,
+    "stars": 39,
+    "uid": "g08",
+  },
+  {
+    "name": "Ida",
+    "points": 67,
+    "rank": 6,
+    "stars": 28,
+    "uid": "g09",
+  },
+  {
+    "name": "Elin",
+    "points": 64,
+    "rank": 7,
+    "stars": 51,
+    "uid": "g05",
+  },
+  {
+    "name": "Björn",
+    "points": 45,
+    "rank": 8,
+    "stars": 31,
+    "uid": "g02",
+  },
+  {
+    "name": "Johan",
+    "points": 44,
+    "rank": 9,
+    "stars": 33,
+    "uid": "g10",
+  },
+  {
+    "name": "Karin",
+    "points": 42,
+    "rank": 10,
+    "stars": 31,
+    "uid": "g11",
+  },
+  {
+    "name": "Greta",
+    "points": 35,
+    "rank": 11,
+    "stars": 30,
+    "uid": "g07",
+  },
+  {
+    "name": "Fredrik",
+    "points": 26,
+    "rank": 12,
+    "stars": 13,
+    "uid": "g06",
+  },
+]
+`;
+
+exports[`score() mot det befintliga eventet (#170) > topplistan är som före Röd tråd 2`] = `
+{
+  "g01": {
+    "name": "Anna",
+    "points": 81,
+    "rank": 2,
+    "stars": 58,
+  },
+  "g02": {
+    "name": "Björn",
+    "points": 45,
+    "rank": 8,
+    "stars": 31,
+  },
+  "g03": {
+    "name": "Cecilia",
+    "points": 79,
+    "rank": 4,
+    "stars": 53,
+  },
+  "g04": {
+    "name": "David",
+    "points": 82,
+    "rank": 1,
+    "stars": 36,
+  },
+  "g05": {
+    "name": "Elin",
+    "points": 64,
+    "rank": 7,
+    "stars": 51,
+  },
+  "g06": {
+    "name": "Fredrik",
+    "points": 26,
+    "rank": 12,
+    "stars": 13,
+  },
+  "g07": {
+    "name": "Greta",
+    "points": 35,
+    "rank": 11,
+    "stars": 30,
+  },
+  "g08": {
+    "name": "Hampus",
+    "points": 75,
+    "rank": 5,
+    "stars": 39,
+  },
+  "g09": {
+    "name": "Ida",
+    "points": 67,
+    "rank": 6,
+    "stars": 28,
+  },
+  "g10": {
+    "name": "Johan",
+    "points": 44,
+    "rank": 9,
+    "stars": 33,
+  },
+  "g11": {
+    "name": "Karin",
+    "points": 42,
+    "rank": 10,
+    "stars": 31,
+  },
+  "g12": {
+    "name": "Lars",
+    "points": 81,
+    "rank": 3,
+    "stars": 53,
+  },
+}
+`;
