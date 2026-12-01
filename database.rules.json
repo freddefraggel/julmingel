@@ -105,7 +105,7 @@
           },
           "wrapup": {
             "step": {
-              ".validate": "newData.val() === 'review' || newData.val() === 'guess' || newData.val() === 'reveal'"
+              ".validate": "newData.val() === 'review' || newData.val() === 'guess' || newData.val() === 'thread' || newData.val() === 'reveal'"
             },
             "revealStep": {
               ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4 && newData.val() % 1 === 0"

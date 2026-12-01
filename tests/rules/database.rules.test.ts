@@ -356,6 +356,11 @@ describe('admin styr kvällen', () => {
     await assertSucceeds(set(ref(db('admin'), `${E}/config/joinOpen`), false))
   })
 
+  it('admin går till steget Röd tråd i rättningen (wrapupStepChanges)', async () => {
+    await assertSucceeds(update(ref(db('admin'), E), wrapupStepChanges('thread')))
+    await assertSucceeds(set(ref(db('admin'), `${E}/live/wrapup/step`), 'thread'))
+  })
+
   it('nekar okända lägen, även för admin', async () => {
     await assertFails(set(ref(db('admin'), `${E}/live/stage`), 'quiz'))
     await assertFails(set(ref(db('admin'), `${E}/live/tasting/stark/open`), true))
