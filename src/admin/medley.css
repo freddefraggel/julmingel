@@ -1,0 +1,99 @@
+/* Trådmedley (#177), artboard AdminLive.dc.html i canvasen Röd tråd. */
+.medley {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 20px;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.medley__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 15px;
+}
+
+.medley__head strong {
+  font-weight: 800;
+}
+
+.medley__status {
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.medley__songs {
+  display: grid;
+  grid-template-columns: repeat(var(--medley-count, 5), minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.medley__song {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px;
+  border: 2px solid var(--color-surface-2);
+  border-radius: var(--radius-md);
+}
+
+.medley__song[aria-current='true'] {
+  border-color: var(--color-red);
+  background: var(--color-surface-2);
+}
+
+.medley__number {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--color-text-subtle);
+}
+
+.medley__song[aria-current='true'] .medley__number {
+  color: var(--color-red);
+}
+
+.medley__title {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.medley__bar {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--color-border);
+}
+
+.medley__bar > span {
+  display: block;
+  height: 100%;
+  background: var(--color-red);
+}
+
+.medley__manual {
+  margin: 0;
+  font-size: 14px;
+}
+
+.medley__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .medley__songs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

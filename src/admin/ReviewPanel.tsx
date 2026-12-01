@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { getQuizTimes, showReview, subscribeAnswers, subscribeAssets, subscribeCorrect } from '../data'
 import { formatPosition, play, REVIEW_PLAYBACK, songLabel, type PlayResult } from '../player'
+import { hasThread } from '../thread'
 import { optionOf, type Answer, type AnswerValue, type EventConfig, type Guest, type LiveState, type QuestionTiming } from '../types'
 import { Button, countryName, Flag } from '../ui'
+import { MedleyControls } from './MedleyControls'
 import { answerStats, CHOICES, positionLabel, quizPlan, yearAnswerStats, type PlannedQuestion } from './quiz'
 import { YearAnswers } from './YearAnswers'
 import './country-picker.css'
@@ -187,6 +189,9 @@ export function ReviewPanel({ eventId, config, live, guests, disabled, save }: P
             <span className="muted">Gästerna ser rätt svar och sitt eget svar på mobilen när du visar en fråga.</span>
           </div>
         )}
+
+        {/* Röd tråd (#177): trådmedleyt kan spelas om och styras i rättningen. */}
+        {hasThread(config) && <MedleyControls eventId={eventId} config={config} />}
 
         <div className="quiz-panel__actions">
           {prev && (
