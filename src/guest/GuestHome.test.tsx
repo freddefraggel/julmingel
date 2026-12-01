@@ -215,3 +215,29 @@ describe('useAsset', () => {
     expect(screen.getAllByText('saknas')).toHaveLength(2)
   })
 })
+
+describe('Röd tråd hör till musikquizet', () => {
+  const withThread: EventConfig = { ...withQuiz, thread: { songIds: { s1: true }, durationMs: 120_000, medleyMs: 10_000 } }
+
+  it('med tråd: ett Musikquiz-kort med quizraden och tråden i samma kort', () => {
+    render(
+      <GuestHome
+        guest={anna}
+        live={{ stage: 'evening', quiz: { state: 'closed', qId: 'q3' } }}
+        config={withThread}
+        ratings={{}}
+        onOpen={vi.fn()}
+        thread={<p>Trådkortet</p>}
+      />,
+    )
+    const card = screen.getByRole('region', { name: 'Musikquiz' })
+    expect(card).toHaveTextContent('3 av 4 frågor klara · nästa kan komma när som helst')
+    expect(within(card).getByText('Trådkortet')).toBeInTheDocument()
+  })
+
+  it('utan tråd: raden om quizet som förut, och inget kort', () => {
+    render(<GuestHome guest={anna} live={{ stage: 'evening', quiz: { state: 'closed', qId: 'q3' } }} config={withQuiz} ratings={{}} onOpen={vi.fn()} thread={<p>Trådkortet</p>} />)
+    expect(screen.queryByRole('region', { name: 'Musikquiz' })).not.toBeInTheDocument()
+    expect(screen.getByText(/3 av 4 frågor klara/)).toBeInTheDocument()
+  })
+})

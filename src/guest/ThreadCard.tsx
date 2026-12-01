@@ -112,12 +112,13 @@ function ThreadCardBody({ eventId, uid, config, ids, thread }: BodyProps) {
   const lockedAt = Math.min(total, answer?.playedAtLock ?? 0)
 
   return (
-    <section className="card thread-card" aria-labelledby={`${fieldId}-h`}>
+    // Del av Musikquiz-kortet på Hem, inte ett eget kort: tråden hör till quizet.
+    <section className="thread-card" aria-labelledby={`${fieldId}-h`}>
       <div className="thread-card__head">
         <ThreadIcon />
-        <h2 id={`${fieldId}-h`} className="thread-card__title">
+        <h3 id={`${fieldId}-h`} className="thread-card__title">
           Röd tråd
-        </h2>
+        </h3>
         <span className="thread-card__count">
           {played} av {total} spelade
         </span>

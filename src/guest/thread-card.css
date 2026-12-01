@@ -1,10 +1,13 @@
 /* Röd tråd-kortet på startsidan (#175, artboarden Main.dc.html i Röd tråd-designen). */
+/* Röd tråd som en del av Musikquiz-kortet på Hem, under en avdelare. */
 .thread-card {
+  display: flex;
+  flex-direction: column;
   width: 100%;
   gap: 14px;
-  padding: 18px 18px 20px;
-  border: 2px solid var(--color-red);
-  border-radius: var(--radius-xl);
+  margin-top: 4px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-surface-2);
 }
 
 .thread-card__head {
@@ -21,7 +24,7 @@
 .thread-card__title {
   margin: 0;
   font-family: var(--font-heading);
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 700;
 }
 
