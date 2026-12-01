@@ -361,3 +361,11 @@
   font-size: 15px;
   font-weight: 800;
 }
+
+/* Röd tråd: positionen och ”Röd tråd n/N” bredvid varandra. */
+.quiz-panel__label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
