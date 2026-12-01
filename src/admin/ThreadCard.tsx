@@ -57,7 +57,7 @@ export function ThreadCard({ songs, savedSongs, savedConfig, savedSecret, quizMa
 
   const head = (
     <div className="prepare__card-head">
-      <h2 className="thread-card__title">
+      <h2 className="prep-thread__title">
         <svg aria-hidden="true" width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
           <path d="M3 22c4-10 8-10 10-4s6 6 8-2 6-8 8-4" />
         </svg>
@@ -69,13 +69,13 @@ export function ThreadCard({ songs, savedSongs, savedConfig, savedSecret, quizMa
 
   if (!draft) {
     return (
-      <Card className="prepare__card thread-card">
+      <Card className="prepare__card prep-thread">
         {head}
         <p className="muted">
           4–6 av kvällens låtar har något gemensamt, och gästerna gissar i fritext vad. Valfritt: utan tråd fungerar quizet som vanligt.
         </p>
         {status.kind === 'removed' && (
-          <p role="status" className="thread-card__done">
+          <p role="status" className="prep-thread__done">
             Tråden är borttagen.
           </p>
         )}
@@ -174,15 +174,15 @@ export function ThreadCard({ songs, savedSongs, savedConfig, savedSecret, quizMa
       : 'Utspridda: aldrig två trådlåtar i rad'
 
   return (
-    <Card className="prepare__card thread-card">
+    <Card className="prepare__card prep-thread">
       {head}
 
       <label className="prepare__field">
-        <span id={answerId} className="thread-card__answer-label">
+        <span id={answerId} className="prep-thread__answer-label">
           Den röda tråden (facit, visas vid avslöjandet)
         </span>
         <input
-          className="input thread-card__answer"
+          className="input prep-thread__answer"
           aria-labelledby={answerId}
           placeholder="T.ex. En färg i titeln"
           value={current.answer}
@@ -192,15 +192,15 @@ export function ThreadCard({ songs, savedSongs, savedConfig, savedSecret, quizMa
 
       <div className="prepare__field">
         <label htmlFor={acceptedId}>
-          Godkända svar <span className="thread-card__sub">– rättas som Rätt automatiskt, oavsett stora bokstäver och skiljetecken</span>
+          Godkända svar <span className="prep-thread__sub">– rättas som Rätt automatiskt, oavsett stora bokstäver och skiljetecken</span>
         </label>
-        <div className="thread-card__chips">
+        <div className="prep-thread__chips">
           {current.accepted.map((text) => (
-            <Chip key={text} className="thread-card__chip">
+            <Chip key={text} className="prep-thread__chip">
               {text}
               <button
                 type="button"
-                className="thread-card__chip-remove"
+                className="prep-thread__chip-remove"
                 aria-label={`Ta bort ${text}`}
                 onClick={() => edit((d) => ({ ...d, accepted: d.accepted.filter((a) => a !== text) }))}
               >
@@ -210,7 +210,7 @@ export function ThreadCard({ songs, savedSongs, savedConfig, savedSecret, quizMa
           ))}
           <input
             id={acceptedId}
-            className="thread-card__chip-input"
+            className="prep-thread__chip-input"
             placeholder="Lägg till …"
             value={newAccepted}
             onChange={(e) => setNewAccepted(e.target.value)}
@@ -220,8 +220,8 @@ export function ThreadCard({ songs, savedSongs, savedConfig, savedSecret, quizMa
         </div>
       </div>
 
-      <div className="thread-card__songs" role="group" aria-labelledby={songsId}>
-        <div className="thread-card__songs-head">
+      <div className="prep-thread__songs" role="group" aria-labelledby={songsId}>
+        <div className="prep-thread__songs-head">
           <span id={songsId}>Låtar i tråden</span>
           <span className="prepare__hint">
             {picked.length} av {songs.length} valda · rekommenderat {THREAD_MIN_SONGS}–{THREAD_MAX_SONGS}
@@ -230,7 +230,7 @@ export function ThreadCard({ songs, savedSongs, savedConfig, savedSecret, quizMa
         {songs.length === 0 ? (
           <p className="muted">Lägg till låtar i quizet först.</p>
         ) : (
-          <div className="thread-card__song-grid">
+          <div className="prep-thread__song-grid">
             {songs.map((s, i) => {
               const on = chosen.has(s.songId)
               return (
@@ -248,11 +248,11 @@ export function ThreadCard({ songs, savedSongs, savedConfig, savedSecret, quizMa
       {picked.length > 0 && (
         <div className="prepare__field">
           <span>Titlar vid avslöjandet</span>
-          <ol className="thread-card__titles">
+          <ol className="prep-thread__titles">
             {picked.map((s) => {
               const n = songs.indexOf(s) + 1
               return (
-                <li key={s.songId} className="thread-card__title-row">
+                <li key={s.songId} className="prep-thread__title-row">
                   <span className="thread-song__number" aria-hidden="true">
                     {n}
                   </span>
@@ -270,7 +270,7 @@ export function ThreadCard({ songs, savedSongs, savedConfig, savedSecret, quizMa
         </div>
       )}
 
-      <ul className="thread-card__checks" aria-label="Kontroll av tråden">
+      <ul className="prep-thread__checks" aria-label="Kontroll av tråden">
         <Check ok={warnings.count === null} text={countText} />
         <Check ok={!warnings.first && !warnings.last} text={endsText} />
         <Check ok={warnings.adjacent.length === 0} text={adjacentText} />
@@ -280,7 +280,7 @@ export function ThreadCard({ songs, savedSongs, savedConfig, savedSecret, quizMa
         </li>
       </ul>
 
-      <div className="thread-card__times">
+      <div className="prep-thread__times">
         <label className="prepare__field">
           <span id={secondsId}>Tid för tråd-frågan (sekunder)</span>
           <input
@@ -312,8 +312,8 @@ export function ThreadCard({ songs, savedSongs, savedConfig, savedSecret, quizMa
         </div>
       )}
 
-      <div className="thread-card__footer">
-        <span className="prepare__hint thread-card__points">
+      <div className="prep-thread__footer">
+        <span className="prepare__hint prep-thread__points">
           Rätt 4 p · Delvis 2 p · låsbonus +1 p per ospelad trådlåt, max +3 · kvällens max {quizMax} + {THREAD_MAX_POINTS} ={' '}
           {quizMax + THREAD_MAX_POINTS} p
         </span>

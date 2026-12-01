@@ -38,7 +38,7 @@
   overflow-wrap: anywhere;
 }
 
-.thread-songs {
+.thread-reveal-songs {
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -48,18 +48,18 @@
   background: var(--color-surface);
 }
 
-.thread-songs__song {
+.thread-reveal-songs__song {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 11px 16px;
 }
 
-.thread-songs__song + .thread-songs__song {
+.thread-reveal-songs__song + .thread-reveal-songs__song {
   border-top: 1px solid var(--color-surface-2);
 }
 
-.thread-songs__number {
+.thread-reveal-songs__number {
   flex-shrink: 0;
   width: 48px;
   font-size: 13px;
@@ -67,14 +67,14 @@
   color: var(--color-text-subtle);
 }
 
-.thread-songs__title {
+.thread-reveal-songs__title {
   min-width: 0;
   font-size: 16px;
   font-weight: 700;
   overflow-wrap: anywhere;
 }
 
-.thread-songs__artist {
+.thread-reveal-songs__artist {
   margin-left: auto;
   text-align: right;
   font-size: 13px;

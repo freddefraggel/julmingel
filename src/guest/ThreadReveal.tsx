@@ -36,15 +36,15 @@ export function ThreadSongList({ config, titles }: { config: EventConfig | null;
   const ids = threadSongIds(config)
   if (ids.length === 0) return null
   return (
-    <ol className="thread-songs" aria-label="Trådlåtarna">
+    <ol className="thread-reveal-songs" aria-label="Trådlåtarna">
       {ids.map((sId) => {
         const n = order.indexOf(sId) + 1
         const { title, artist } = splitThreadTitle(titles?.[sId] ?? songTitle(config, sId, n))
         return (
-          <li key={sId} className="thread-songs__song">
-            <span className="thread-songs__number">Låt {n}</span>
-            <span className="thread-songs__title">{title}</span>
-            {artist && <span className="thread-songs__artist">{artist}</span>}
+          <li key={sId} className="thread-reveal-songs__song">
+            <span className="thread-reveal-songs__number">Låt {n}</span>
+            <span className="thread-reveal-songs__title">{title}</span>
+            {artist && <span className="thread-reveal-songs__artist">{artist}</span>}
           </li>
         )
       })}

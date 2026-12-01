@@ -1,31 +1,31 @@
 /* Röd tråd på Förbered kvällen (#173), artboarden AdminForbered i designen för Röd tråd. */
-.thread-card__title {
+.prep-thread__title {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
-.thread-card__title svg {
+.prep-thread__title svg {
   flex-shrink: 0;
   color: var(--color-red);
 }
 
-.thread-card__answer-label {
+.prep-thread__answer-label {
   color: var(--color-gold);
 }
 
-.thread-card .thread-card__answer {
+.prep-thread .prep-thread__answer {
   border-color: var(--color-gold);
   font-size: 18px;
   font-weight: 700;
 }
 
-.thread-card__sub {
+.prep-thread__sub {
   font-weight: 400;
   color: var(--color-text-subtle);
 }
 
-.thread-card__chips {
+.prep-thread__chips {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -36,14 +36,14 @@
   background: var(--color-surface-2);
 }
 
-.thread-card__chip {
+.prep-thread__chip {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   padding-right: 4px;
 }
 
-.thread-card__chip-remove {
+.prep-thread__chip-remove {
   width: 24px;
   height: 24px;
   padding: 0;
@@ -56,11 +56,11 @@
   cursor: pointer;
 }
 
-.thread-card__chip-remove:hover {
+.prep-thread__chip-remove:hover {
   color: var(--color-text);
 }
 
-.thread-card__chip-input {
+.prep-thread__chip-input {
   flex: 1;
   min-width: 120px;
   height: 32px;
@@ -71,17 +71,17 @@
   font-size: 15px;
 }
 
-.thread-card__chip-input:focus {
+.prep-thread__chip-input:focus {
   outline: none;
 }
 
-.thread-card__songs {
+.prep-thread__songs {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.thread-card__songs-head {
+.prep-thread__songs-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -91,7 +91,7 @@
   color: var(--color-text-muted);
 }
 
-.thread-card__song-grid {
+.prep-thread__song-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
   gap: 6px;
@@ -137,7 +137,7 @@
   text-overflow: ellipsis;
 }
 
-.thread-card__titles {
+.prep-thread__titles {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -146,18 +146,18 @@
   list-style: none;
 }
 
-.thread-card__title-row {
+.prep-thread__title-row {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
-.thread-card__title-row .input {
+.prep-thread__title-row .input {
   flex: 1;
   min-width: 0;
 }
 
-.thread-card__checks {
+.prep-thread__checks {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -194,24 +194,24 @@
   color: var(--color-text-muted);
 }
 
-.thread-card__times {
+.prep-thread__times {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
-.thread-card__footer {
+.prep-thread__footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
 }
 
-.thread-card__points {
+.prep-thread__points {
   flex: 1 1 240px;
 }
 
-.thread-card__done {
+.prep-thread__done {
   font-weight: 700;
   color: var(--color-green);
 }
