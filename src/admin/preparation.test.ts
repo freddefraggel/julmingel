@@ -498,6 +498,8 @@ describe('tider och rubrik', () => {
     const draft = toDraft(quizSaved, 'demo')
     expect(quizSummary(draft.songs)).toBe('Musikquiz · 2 låtar · 3 frågor · max 6 p')
     expect(quizSummary([])).toBe('Musikquiz · 0 låtar · 0 frågor · max 0 p')
+    // Röd tråd ger högst +7 (#173).
+    expect(quizSummary(draft.songs, 7)).toBe('Musikquiz · 2 låtar · 3 frågor · max 13 p')
     expect(quizSummary(draft.songs.slice(1))).toBe('Musikquiz · 1 låt · 1 fråga · max 2 p')
     expect(questionNumber(draft.songs, 1, 0)).toBe(3)
   })

@@ -180,12 +180,12 @@ export function maxPoints(songs: readonly DraftSong[]): number {
   )
 }
 
-/** Antal låtar, frågor och maxpoäng, till rubriken ”Musikquiz · 5 låtar · 12 frågor · max 30 p”. */
-export function quizSummary(songs: readonly DraftSong[]): string {
+/** Antal låtar, frågor och maxpoäng, till rubriken ”Musikquiz · 5 låtar · 12 frågor · max 30 p”. `extra` = t.ex. +7 för Röd tråd. */
+export function quizSummary(songs: readonly DraftSong[], extra = 0): string {
   const questions = songs.reduce((n, s) => n + s.questions.length, 0)
   const s = songs.length === 1 ? '1 låt' : `${songs.length} låtar`
   const q = questions === 1 ? '1 fråga' : `${questions} frågor`
-  return `Musikquiz · ${s} · ${q} · max ${maxPoints(songs)} p`
+  return `Musikquiz · ${s} · ${q} · max ${maxPoints(songs) + extra} p`
 }
 
 /** Frågans nummer i hela quizet (1, 2, …), i låtarnas ordning. */
