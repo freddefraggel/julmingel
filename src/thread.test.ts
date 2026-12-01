@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { threadPoints } from './scoring'
-import { hasThread, lockBonus, normalizeThreadAnswer, playedAfter, threadGradeKey, threadPosition, threadSongIds } from './thread'
+import {
+  canStartWrapup,
+  groupThreadAnswers,
+  hasThread,
+  lockBonus,
+  normalizeThreadAnswer,
+  playedAfter,
+  threadGradeKey,
+  threadGradesToSave,
+  threadGradingOpen,
+  threadPosition,
+  threadSongIds,
+} from './thread'
 import type { EventConfig } from './types'
 
 const song = (order: number) => ({ order, spotifyUri: 'spotify:track:x', startMs: 0, secondsPerQuestion: 20 })
@@ -63,5 +75,77 @@ describe('threadPoints', () => {
     expect(threadPoints('partial', { locked: true, playedAtLock: 0 }, 5)).toEqual({ points: 2, bonus: 0 })
     expect(threadPoints('wrong', { locked: true, playedAtLock: 0 }, 5)).toEqual({ points: 0, bonus: 0 })
     expect(threadPoints(undefined, null, 5)).toEqual({ points: 0, bonus: 0 })
+  })
+})
+
+describe('rättningen av tråden (#178)', () => {
+  const secret = { answer: 'En färg i titeln', accepted: { a: 'färg i titeln', b: 'Färger!' } }
+
+  it('grupperar svar som blir lika efter normalisering, med antal och antal låsta', () => {
+    const groups = groupThreadAnswers(
+      {
+        u1: { text: 'Julklassiker' },
+        u2: { text: 'julklassiker!', locked: true },
+        u3: { text: '  Julklassiker ' },
+        u4: { text: 'Färg i titeln', locked: true },
+        u5: { text: 'färg i  titeln.' },
+        u6: { text: '' },
+        u7: { text: ' ?! ', locked: true },
+        u8: { text: 'Vinter' },
+      },
+      secret,
+    )
+    expect(groups).toEqual([
+      { key: 'julklassiker', text: 'Julklassiker', count: 3, locked: 1, auto: false },
+      { key: '_tom', text: '', count: 2, locked: 1, auto: false },
+      { key: 'färg i titeln', text: 'Färg i titeln', count: 2, locked: 1, auto: true },
+      { key: 'vinter', text: 'Vinter', count: 1, locked: 0, auto: false },
+    ])
+  })
+
+  it('facit och godkända formuleringar blir Rätt automatiskt, men aldrig tomma svar', () => {
+    const groups = groupThreadAnswers(
+      { u1: { text: 'färger' }, u2: { text: 'EN FÄRG I TITELN' }, u3: { text: '' } },
+      { answer: '', accepted: { a: 'färger', b: '' } },
+    )
+    expect(groups.map((g) => [g.key, g.auto])).toEqual([
+      ['_tom', false],
+      ['en färg i titeln', false],
+      ['färger', true],
+    ])
+    expect(groupThreadAnswers({ u1: { text: 'En färg i titeln' } }, secret)[0]!.auto).toBe(true)
+    expect(groupThreadAnswers(null, null)).toEqual([])
+  })
+
+  it('sparar alla grupper: automatiska Rätt, tomma och ej rättade Fel', () => {
+    const groups = groupThreadAnswers(
+      { u1: { text: 'färger' }, u2: { text: 'vinter' }, u3: { text: 'covers' }, u4: { text: 'x' }, u5: { text: '' } },
+      secret,
+    )
+    expect(threadGradesToSave(groups, { vinter: 'partial', covers: null, färger: 'wrong', _tom: 'right' })).toEqual({
+      färger: 'right',
+      vinter: 'partial',
+      covers: 'wrong',
+      x: 'wrong',
+      _tom: 'wrong',
+    })
+  })
+
+  it('rättningen kan ändras tills steget thread visas', () => {
+    expect(threadGradingOpen({ stage: 'evening' })).toBe(true)
+    expect(threadGradingOpen({ stage: 'wrapup', wrapup: { step: 'review' } })).toBe(true)
+    expect(threadGradingOpen({ stage: 'wrapup', wrapup: { step: 'guess' } })).toBe(true)
+    expect(threadGradingOpen({ stage: 'wrapup', wrapup: { step: 'thread' } })).toBe(false)
+    expect(threadGradingOpen({ stage: 'wrapup', wrapup: { step: 'reveal' } })).toBe(false)
+    expect(threadGradingOpen({ stage: 'done' })).toBe(false)
+  })
+
+  it('rättningsläget startas utan tråd som förut, med tråd först när den är rättad', () => {
+    expect(canStartWrapup({ songs: config.songs }, { thread: undefined })).toBe(true)
+    expect(canStartWrapup(null, null)).toBe(true)
+    expect(canStartWrapup(config, null)).toBe(false)
+    expect(canStartWrapup(config, { thread: { state: 'open' } })).toBe(false)
+    expect(canStartWrapup(config, { thread: { state: 'closed' } })).toBe(false)
+    expect(canStartWrapup(config, { thread: { state: 'graded' } })).toBe(true)
   })
 })
