@@ -247,7 +247,7 @@ export function ThreadCard({ songs, savedSongs, savedConfig, savedSecret, quizMa
 
       {picked.length > 0 && (
         <div className="prepare__field">
-          <span>Titlar vid avslöjandet</span>
+          <span>Titlar vid avslöjandet och var låten börjar i medleyt (tomt = låtens vanliga starttid)</span>
           <ol className="prep-thread__titles">
             {picked.map((s) => {
               const n = songs.indexOf(s) + 1
@@ -263,6 +263,17 @@ export function ThreadCard({ songs, savedSongs, savedConfig, savedSecret, quizMa
                     value={current.titles[s.songId] ?? suggestedTitle(s)}
                     onChange={(e) => edit((d) => ({ ...d, titles: { ...d.titles, [s.songId]: e.target.value } }))}
                   />
+                  <label className="prep-thread__start">
+                    <span>Medley från</span>
+                    <input
+                      className="input"
+                      inputMode="numeric"
+                      aria-label={`Medley från, låt ${n}`}
+                      placeholder={s.start || '0:00'}
+                      value={current.medleyStarts[s.songId] ?? ''}
+                      onChange={(e) => edit((d) => ({ ...d, medleyStarts: { ...d.medleyStarts, [s.songId]: e.target.value } }))}
+                    />
+                  </label>
                 </li>
               )
             })}

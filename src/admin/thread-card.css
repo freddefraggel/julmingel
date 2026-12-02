@@ -215,3 +215,14 @@
   font-weight: 700;
   color: var(--color-green);
 }
+
+/* Medley från: egen starttid per trådlåt i medleyt. */
+.prep-thread__start {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 2px;
+  width: 92px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}

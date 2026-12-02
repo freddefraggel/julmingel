@@ -253,6 +253,7 @@ describe('Röd tråd på Förbered kvällen', () => {
     expect(changes['config/songs']).not.toHaveProperty('s4')
     expect(Object.fromEntries(Object.entries(changes).filter(([k]) => k.includes('thread')))).toEqual({
       'config/thread/songIds/s4': null,
+      'config/thread/startMs/s4': null,
       'secret/thread/titles/s4': null,
     })
     expect(Object.keys(changes)).not.toContain('config')
