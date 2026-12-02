@@ -1,7 +1,9 @@
 import { useId, useState, type KeyboardEvent } from 'react'
-import type { Song, ThreadConfig, ThreadSecret } from '../types'
+import { parseTrackLink } from '../spotify'
+import type { PlayerConfig, Song, ThreadConfig, ThreadSecret } from '../types'
 import { Button, Card, Chip } from '../ui'
-import type { DraftSong } from './preparation'
+import { MedleyControls } from './MedleyControls'
+import { parseStart, type DraftSong } from './preparation'
 import {
   newThreadDraft,
   songLabel,
@@ -29,6 +31,9 @@ type Props = {
   quizMax: number
   onSave: (config: ThreadConfig, secret: ThreadSecret) => Promise<void>
   onRemove: () => Promise<void>
+  /** För Testa medleyt: eventet och kvällens uppspelning (config/player). */
+  eventId?: string
+  player?: PlayerConfig
 }
 
 type Status = { kind: 'idle' } | { kind: 'busy' } | { kind: 'saved' } | { kind: 'removed' } | { kind: 'error'; messages: string[] }
@@ -38,7 +43,7 @@ type Status = { kind: 'idle' } | { kind: 'busy' } | { kind: 'saved' } | { kind: 
  * trådlåtar med titlar, tid för tråd-frågan och medleyt. Sparas för sig med
  * egna knappar, till config/thread och secret/thread.
  */
-export function ThreadCard({ songs, savedSongs, savedConfig, savedSecret, quizMax, onSave, onRemove }: Props) {
+export function ThreadCard({ songs, savedSongs, savedConfig, savedSecret, quizMax, onSave, onRemove, eventId, player }: Props) {
   const saved = toThreadDraft(savedConfig, savedSecret)
   const [draft, setDraft] = useState<ThreadDraft | null>(saved)
   const [baseline, setBaseline] = useState<ThreadDraft | null>(saved)
@@ -278,6 +283,12 @@ export function ThreadCard({ songs, savedSongs, savedConfig, savedSecret, quizMa
               )
             })}
           </ol>
+          {/* Testa medleyt med det som står i formuläret, också osparade starttider. */}
+          {eventId && (
+            <div className="prep-thread__medley">
+              <MedleyControls eventId={eventId} config={medleyConfig(songs, current, player)} startLabel="Testa medleyt" />
+            </div>
+          )}
         </div>
       )}
 
@@ -364,4 +375,29 @@ function TipIcon() {
       <path d="M12 8v5M12 16.5v.5" />
     </svg>
   )
+}
+
+/**
+ * Ett config för Testa medleyt, byggt av utkastet på sidan: låtarna med giltig
+ * Spotify-länk, trådens låtar och medleyts starttider som de står i formuläret.
+ */
+export function medleyConfig(
+  songs: readonly DraftSong[],
+  draft: ThreadDraft,
+  player: PlayerConfig | undefined,
+): { songs: Record<string, Song>; thread: ThreadConfig; player?: PlayerConfig } {
+  const record: Record<string, Song> = {}
+  songs.forEach((s, i) => {
+    const spotifyUri = parseTrackLink(s.link)
+    if (!spotifyUri) return
+    record[s.songId] = {
+      order: i + 1,
+      spotifyUri,
+      startMs: parseStart(s.start) ?? 0,
+      secondsPerQuestion: 20,
+      ...(s.title.trim() ? { title: s.title.trim() } : {}),
+      ...(s.artist.trim() ? { artist: s.artist.trim() } : {}),
+    }
+  })
+  return { songs: record, thread: toThreadPayload(songs, draft).config, ...(player ? { player } : {}) }
 }

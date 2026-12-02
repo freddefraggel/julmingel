@@ -8,6 +8,8 @@ import './medley.css'
 type Props = {
   eventId: string
   config: Pick<EventConfig, 'songs' | 'thread' | 'player'> | null
+  /** Texten på startknappen, t.ex. *Testa medleyt* på Förbered kvällen. */
+  startLabel?: string
 }
 
 const MODE_NAME: Record<PlayerMode, string> = { sonos: 'Sonos', spotify: 'Spotify', manual: 'Manuellt' }
@@ -20,7 +22,7 @@ const NO_SUBSCRIBE = () => () => {}
  * src/medley.ts, så kontrollerna visar samma medley i kontrollpanelen och i
  * rättningen. Visas bara när eventet har en tråd.
  */
-export function MedleyControls({ eventId, config }: Props) {
+export function MedleyControls({ eventId, config, startLabel = 'Spela medleyt igen' }: Props) {
   const medley = useSyncExternalStore(subscribeMedleys, () => medleyFor(eventId))
   const state = useSyncExternalStore<MedleyState | null>(medley?.subscribe ?? NO_SUBSCRIBE, medley?.getState ?? IDLE)
   const now = useNow(state?.kind === 'playing')
@@ -66,7 +68,7 @@ export function MedleyControls({ eventId, config }: Props) {
           Nästa låt
         </Button>
         <Button variant="secondary" size="small" onClick={() => startMedley(eventId, config)}>
-          Spela medleyt igen
+          {startLabel}
         </Button>
       </div>
     </section>

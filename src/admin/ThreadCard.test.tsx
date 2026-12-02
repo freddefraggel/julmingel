@@ -2,6 +2,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as data from '../data'
+import { stopMedley } from '../medley'
+import * as spotify from '../spotify'
 import type { Preparation } from '../data'
 import type { Question, Song, ThreadConfig, ThreadSecret } from '../types'
 import PrepareEvening from './PrepareEvening'
@@ -262,5 +264,15 @@ describe('Röd tråd på Förbered kvällen', () => {
     expect(quizHeading()).toHaveTextContent('Musikquiz · 8 låtar · 8 frågor · max 23 p')
     await waitFor(() => expect(warnings()).toContain('Färre än 4 låtar i tråden'))
     expect(mocked.saveThread).not.toHaveBeenCalled()
+  })
+
+  it('Testa medleyt spelar trådlåtarna med starttiderna i formuläret, också osparade', async () => {
+    await open(prep(savedThread(['s2', 's4'])))
+    fireEvent.change(within(card()).getByLabelText('Medley från, låt 2'), { target: { value: '1:05' } })
+    fireEvent.click(within(card()).getByRole('button', { name: 'Testa medleyt' }))
+    await waitFor(() => expect(vi.mocked(spotify.startSong)).toHaveBeenCalled())
+    // Första trådlåten (s2) startar på 1:05 från formuläret, inte på låtens vanliga starttid.
+    expect(vi.mocked(spotify.startSong).mock.calls[0]![0]).toMatchObject({ songId: 's2', startMs: 65_000 })
+    await stopMedley('demo')
   })
 })

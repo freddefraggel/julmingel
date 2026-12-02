@@ -226,3 +226,8 @@
   font-size: 12px;
   color: var(--color-text-muted);
 }
+
+/* Testa medleyt under listan med starttider. */
+.prep-thread__medley {
+  margin-top: 12px;
+}
