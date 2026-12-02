@@ -898,6 +898,23 @@
   color: var(--color-gold);
 }
 
+/* Poäng och stjärnor hittills, sida vid sida. */
+.review__totals {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+
+.review__stars {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--color-text);
+}
+
+.review__stars span {
+  color: var(--color-gold);
+}
+
 /* 4. Gissa glöggen */
 .guess__intro {
   display: flex;

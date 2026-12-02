@@ -58,6 +58,15 @@ export function earnedStars(answer: Answer | null | undefined, right: AnswerValu
   return starsFor(answer.at, timing)
 }
 
+/** Stjärnorna hittills: summan av earnedStars för de frågor som har rättats (reveal/correct och reveal/times). */
+export function starsSoFar(
+  correct: Record<string, AnswerValue> | undefined,
+  answers: Record<string, Answer | null>,
+  times: Record<string, QuestionTiming> | undefined,
+): number {
+  return Object.entries(correct ?? {}).reduce((sum, [qId, right]) => sum + (earnedStars(answers[qId], right, times?.[qId]) ?? 0), 0)
+}
+
 /** Texten under rättningen: vad svaret gav. */
 export function verdictText(answer: Answer | null, right: AnswerValue): string {
   if (!answer) return 'Du svarade inte på den här.'
@@ -80,6 +89,7 @@ export function Review({ eventId, uid, config, live }: Props) {
   const position = qId ? questionPosition(config, qId) : null
   const right = qId ? reveal.correct?.[qId] : undefined
   const points = pointsSoFar(reveal.correct, answers)
+  const stars = starsSoFar(reveal.correct, answers, reveal.times)
 
   return (
     <main className="page guest-page review">
@@ -131,7 +141,12 @@ export function Review({ eventId, uid, config, live }: Props) {
       <div className="quiz__spacer" />
       <div className="review__points">
         <span className="muted">Dina poäng hittills</span>
-        <strong>{points} p</strong>
+        <span className="review__totals">
+          <strong>{points} p</strong>
+          <span className="review__stars" aria-label={`${stars} ${stars === 1 ? 'stjärna' : 'stjärnor'}`}>
+            <span aria-hidden="true">★</span> {stars}
+          </span>
+        </span>
       </div>
     </main>
   )
