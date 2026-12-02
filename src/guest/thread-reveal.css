@@ -1,10 +1,4 @@
 /* Röd tråd avslöjas (#180, artboard Avslojande.dc.html). Delas av gästens och admins vy. */
-.thread-icon path {
-  stroke: var(--color-red);
-  stroke-width: 2.2;
-  stroke-linecap: round;
-}
-
 .thread-reveal {
   gap: 18px;
 }

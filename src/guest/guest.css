@@ -780,6 +780,11 @@
   height: 20px;
 }
 
+.review__thread {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
 .review__song .quiz-bar__eq span {
   height: 20px;
 }

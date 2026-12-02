@@ -4,6 +4,7 @@ import { splitThreadTitle, threadSongIds } from '../thread'
 import type { EventConfig, ThreadAnswer, ThreadGrade, ThreadResult, ThreadReveal as ThreadRevealData } from '../types'
 import { Garland } from '../ui'
 import { songTitle } from './Review'
+import { ThreadIcon } from './ThreadIcon'
 import './thread-reveal.css'
 
 type Props = {
@@ -15,14 +16,7 @@ type Props = {
 const GRADE_LABEL: Record<ThreadGrade, string> = { right: 'Rätt', partial: 'Delvis', wrong: 'Fel' }
 const BASE_LABEL: Record<ThreadGrade, string> = { right: 'Rätt tråd', partial: 'Delvis rätt', wrong: 'Rätt tråd' }
 
-/** Trådens slinga från artboarden. */
-export function ThreadIcon({ width = 32 }: { width?: number }) {
-  return (
-    <svg className="thread-icon" width={width} height={(width * 22) / 32} viewBox="0 0 32 22" fill="none" aria-hidden="true">
-      <path d="M2 16c4-10 8-10 10-4s6 6 8-2 6-8 10-4" pathLength={1} />
-    </svg>
-  )
-}
+export { ThreadIcon }
 
 /**
  * Trådlåtarna i quizets ordning, med ”Låt n” (platsen bland alla låtar) och

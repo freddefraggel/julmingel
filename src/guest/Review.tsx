@@ -7,6 +7,8 @@ import { useAsset } from './assets'
 import './flags.css'
 import { questionPosition } from './Quiz'
 import { ReviewYear } from './ReviewYear'
+import { ThreadIcon } from './ThreadIcon'
+import { threadPosition } from '../thread'
 
 const CHOICES: readonly Choice[] = ['A', 'B', 'C', 'D']
 
@@ -112,6 +114,13 @@ export function Review({ eventId, uid, config, live }: Props) {
               <span />
               <span />
             </span>
+            {/* Röd tråd: bara ikonen, på trådlåtarna. */}
+            {threadPosition(config, position.question.songId) && (
+              <span className="review__thread" title="Röd tråd">
+                <ThreadIcon width={26} />
+                <span className="visually-hidden">Röd tråd</span>
+              </span>
+            )}
             <strong className="review__song-title">{songTitle(config, position.question.songId, position.songNumber)}</strong>
           </div>
           <h1 className="quiz-question">{position.question.text}</h1>

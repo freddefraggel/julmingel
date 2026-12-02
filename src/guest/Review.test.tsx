@@ -71,6 +71,17 @@ describe('Rättning på mobilen', () => {
     expect(options).toEqual(['ASverigeDitt svar', 'BNorge', 'CDanmarkRätt svar', 'DFinland'])
   })
 
+  it('Röd tråd-ikonen står vid trådlåtar, mellan staplarna och låtnamnet, och inte annars', () => {
+    const withThread: EventConfig = { ...config, thread: { songIds: { s1: true }, durationMs: 120_000, medleyMs: 10_000 } }
+    const { container } = render(<Review eventId="demo" uid="u1" config={withThread} live={{ stage: 'wrapup', wrapup: { step: 'review', qId: 'q1' } }} />)
+    const song = container.querySelector('.review__song')!
+    expect([...song.children].map((c) => c.className)).toEqual(['quiz-bar__eq', 'review__thread', 'review__song-title'])
+    expect(within(song as HTMLElement).getByText('Röd tråd')).toBeInTheDocument()
+    cleanup()
+    const plain = render(<Review eventId="demo" uid="u1" config={config} live={{ stage: 'wrapup', wrapup: { step: 'review', qId: 'q1' } }} />)
+    expect(plain.container.querySelector('.review__thread')).toBeNull()
+  })
+
   it('visar stjärnorna gästen fick bredvid poängen, när svaret var rätt', () => {
     // Gästen svarade vid 1, frågan öppnades vid 0 och var öppen i 20 s: nästan all tid kvar.
     mocked.subscribeReveal.mockImplementation((_e, callback) => {

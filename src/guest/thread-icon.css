@@ -1,0 +1,6 @@
+/* Röd tråd-ikonen (ThreadIcon.tsx). */
+.thread-icon path {
+  stroke: var(--color-red);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
