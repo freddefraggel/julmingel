@@ -74,7 +74,12 @@ export function YearQuestion({ question, onChange, spotifyUri = null }: Props) {
       if (!active) return
       setSpotify(year === null ? { kind: 'missing' } : { kind: 'found', year })
       if (year === null) return
-      onChange((q) => (q.yearCorrect.trim() ? q : withDefaultRange({ ...q, yearCorrect: String(year) }, year)))
+      // Riktiga värden, inte exempeltext: rätt år om det är tomt, och tidslinjen runt
+      // rätt år om den är tom (runt admins eget år om det redan är ifyllt).
+      onChange((q) => {
+        const filled = q.yearCorrect.trim() ? q : { ...q, yearCorrect: String(year) }
+        return withDefaultRange(filled, parseYear(filled.yearCorrect) ?? year)
+      })
     })
     return () => {
       active = false
@@ -118,9 +123,9 @@ export function YearQuestion({ question, onChange, spotifyUri = null }: Props) {
   return (
     <div className="year-question">
       <div className="year-question__fields">
-        {field('yearMin', 'Tidslinjen börjar', '1975', (filled('yearMin') && min === null) || badRange)}
-        {field('yearMax', 'Tidslinjen slutar', '1995', (filled('yearMax') && max === null) || badRange)}
-        {field('yearCorrect', 'Rätt år', '1984', (filled('yearCorrect') && correct === null) || outside)}
+        {field('yearMin', 'Tidslinjen börjar', 'ÅÅÅÅ', (filled('yearMin') && min === null) || badRange)}
+        {field('yearMax', 'Tidslinjen slutar', 'ÅÅÅÅ', (filled('yearMax') && max === null) || badRange)}
+        {field('yearCorrect', 'Rätt år', 'ÅÅÅÅ', (filled('yearCorrect') && correct === null) || outside)}
       </div>
 
       {spotify.kind !== 'none' && (
@@ -138,7 +143,7 @@ export function YearQuestion({ question, onChange, spotifyUri = null }: Props) {
                 <button
                   type="button"
                   className="year-question__use"
-                  onClick={() => onChange((q) => ({ ...q, yearCorrect: String(spotify.year) }))}
+                  onClick={() => onChange((q) => withDefaultRange({ ...q, yearCorrect: String(spotify.year) }, spotify.year))}
                 >
                   Använd {spotify.year}
                 </button>

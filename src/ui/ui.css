@@ -223,8 +223,11 @@
   outline: none;
 }
 
+/* Exempeltext: tydligt svagare och kursiv, så att den inte kan tas för ett ifyllt värde. */
 .input::placeholder {
   color: var(--color-text-subtle);
+  opacity: 0.45;
+  font-style: italic;
 }
 
 .input:focus-visible {
