@@ -142,8 +142,8 @@ describe('Quizfrågan', () => {
     expect(screen.getByRole('heading', { name: 'Vilket år kom låten?' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^A/ })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Ett år senare' }))
-    await waitFor(() => expect(mocked.sendAnswer).toHaveBeenCalledWith('demo', 'q3', 'u1', 1986))
-    act(() => pushAnswer({ choice: 1986, at: OPENED + 3_000 }))
+    await waitFor(() => expect(mocked.sendAnswer).toHaveBeenCalledWith('demo', 'q3', 'u1', 1976))
+    act(() => pushAnswer({ choice: 1976, at: OPENED + 3_000 }))
     expect(screen.getByRole('status')).toHaveTextContent('Sparat – du kan ändra tills tiden är ute')
   })
 
