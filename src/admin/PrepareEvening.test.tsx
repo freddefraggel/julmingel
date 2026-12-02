@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as data from '../data'
@@ -466,6 +466,21 @@ describe('Musikquiz', () => {
       fireEvent.change(screen.getByLabelText('Rätt år'), { target: { value: '1986' } })
       fireEvent.click(screen.getByRole('button', { name: 'Använd 1984' }))
       expect(screen.getByLabelText('Rätt år')).toHaveValue('1984')
+    })
+
+    it('rätt år redan ifyllt: Spotifys år skriver inte över det, men tidslinjen fylls i som riktiga värden', async () => {
+      loginSpotify()
+      let resolve: (info: { title: string; artist: string; year: number }) => void = () => {}
+      vi.mocked(spotify.getTrackInfo).mockReturnValue(new Promise((r) => (resolve = r)))
+      await open(withQuiz)
+      fireEvent.click(screen.getByRole('button', { name: '+ Fråga till låten' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Årtal' }))
+      // Admin hinner skriva ett eget år innan Spotify svarar.
+      fireEvent.change(screen.getByLabelText('Rätt år'), { target: { value: '1990' } })
+      await act(async () => resolve({ title: 'Last Christmas', artist: 'Wham!', year: 1984 }))
+      expect(screen.getByLabelText('Rätt år')).toHaveValue('1990')
+      expect(screen.getByLabelText('Tidslinjen börjar')).toHaveValue('1975')
+      expect(screen.getByLabelText('Tidslinjen slutar')).toHaveValue('2005')
     })
 
     it('inte inloggad: säger var man loggar in för att hämta året', async () => {
