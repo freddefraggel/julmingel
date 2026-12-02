@@ -221,6 +221,9 @@ describe('Röd tråd i rättningen (#177)', () => {
     const withThread: EventConfig = { ...config, player: { mode: 'sonos' }, thread: { songIds: { s1: true, s2: true }, durationMs: 120_000, medleyMs: 10_000 } }
     render(<ReviewPanel eventId="medley-review" config={withThread} live={{ stage: 'wrapup', wrapup: { step: 'review', qId: 'q1' } }} guests={guests} disabled={false} save={save} />)
     const medley = screen.getByRole('region', { name: 'Trådmedley' })
+    // Medleyt ligger under Föregående och Nästa fråga.
+    const nextButton = screen.getByRole('button', { name: /Nästa fråga/ })
+    expect(nextButton.compareDocumentPosition(medley) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(within(medley).getByRole('button', { name: 'Pausa' })).toBeDisabled()
     expect(within(medley).getByRole('button', { name: 'Nästa låt' })).toBeDisabled()
     fireEvent.click(within(medley).getByRole('button', { name: 'Spela medleyt igen' }))
