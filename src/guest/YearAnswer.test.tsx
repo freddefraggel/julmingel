@@ -37,11 +37,14 @@ afterEach(() => {
 })
 
 describe('Årtalsfrågan på gästens mobil', () => {
-  it('börjar mitt på tidslinjen, med årtal vid ändarna och poängrutorna', () => {
+  it('börjar på tidslinjens första år (min), med årtal vid ändarna och poängrutorna', () => {
     renderYear()
-    expect(value()).toBe('1985')
-    expect(screen.getByLabelText('Välj årtal')).toHaveValue('1985')
-    expect(screen.getByText('1975')).toBeInTheDocument()
+    expect(value()).toBe('1975')
+    expect(screen.getByLabelText('Välj årtal')).toHaveValue('1975')
+    // Inget sparas förrän gästen trycker, drar eller använder −/+.
+    expect(onSave).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Ett år tidigare' })).toBeDisabled()
+    expect(screen.getAllByText('1975').length).toBeGreaterThan(0)
     expect(screen.getByText('1995')).toBeInTheDocument()
     expect(screen.getByLabelText('Poäng')).toHaveTextContent('3 pExakt rätt2 p1 år ifrån1 p2 år ifrån')
   })
@@ -61,11 +64,11 @@ describe('Årtalsfrågan på gästens mobil', () => {
   it('− och + ändrar ett år och sparar direkt', () => {
     renderYear()
     fireEvent.click(screen.getByRole('button', { name: 'Ett år senare' }))
-    expect(value()).toBe('1986')
-    expect(onSave).toHaveBeenLastCalledWith(1986)
+    expect(value()).toBe('1976')
+    expect(onSave).toHaveBeenLastCalledWith(1976)
+    fireEvent.click(screen.getByRole('button', { name: 'Ett år senare' }))
     fireEvent.click(screen.getByRole('button', { name: 'Ett år tidigare' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Ett år tidigare' }))
-    expect(onSave).toHaveBeenLastCalledWith(1984)
+    expect(onSave).toHaveBeenLastCalledWith(1976)
     expect(onSave).toHaveBeenCalledTimes(3)
   })
 
@@ -151,7 +154,7 @@ describe('Årtalsfrågan på gästens mobil', () => {
   it('bred tidslinje: ett streck vart femte år', () => {
     const { container } = renderYear(null, { ...question, options: { min: 1950, max: 2020 } })
     expect(container.querySelectorAll('.year-timeline__tick')).toHaveLength(15)
-    expect(value()).toBe('1985')
+    expect(value()).toBe('1950')
   })
 
   it('visar felet när svaret inte kom fram', () => {

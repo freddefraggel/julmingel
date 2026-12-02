@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type PointerEvent } from 'react'
 import type { YearQuestion } from '../types'
-import { middleYear, YearTimeline } from '../ui'
+import { YearTimeline } from '../ui'
 import './year-answer.css'
 
 /** Medan gästen drar sparas svaret minst så här ofta, så att det sparade svaret aldrig ligger mer än så efter. */
@@ -28,7 +28,8 @@ type Props = {
 export function YearAnswer({ question, saved, onSave, error }: Props) {
   const { min, max } = question.options
   const clamp = (y: number) => Math.min(max, Math.max(min, Math.round(y)))
-  const [year, setYear] = useState(() => clamp(saved ?? middleYear(min, max)))
+  // Förvalt år: tidslinjens första år (min).
+  const [year, setYear] = useState(() => clamp(saved ?? min))
   // Har gästen rört tidslinjen? Annars följer valet det sparade svaret när det kommer in.
   const touched = useRef(false)
   const timer = useRef<number | undefined>(undefined)
