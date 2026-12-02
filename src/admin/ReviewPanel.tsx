@@ -190,9 +190,6 @@ export function ReviewPanel({ eventId, config, live, guests, disabled, save }: P
           </div>
         )}
 
-        {/* Röd tråd (#177): trådmedleyt kan spelas om och styras i rättningen. */}
-        {hasThread(config) && <MedleyControls eventId={eventId} config={config} />}
-
         <div className="quiz-panel__actions">
           {prev && (
             <Button variant="secondary" size="large" disabled={disabled} onClick={() => void show(prev)}>
@@ -212,6 +209,9 @@ export function ReviewPanel({ eventId, config, live, guests, disabled, save }: P
             <p className="quiz-panel__done">Sista frågan är rättad. Gå vidare till Gissa glöggen och sedan topplistan.</p>
           )}
         </div>
+
+        {/* Röd tråd (#177): trådmedleyt kan spelas om och styras i rättningen, under Föregående och Nästa. */}
+        {hasThread(config) && <MedleyControls eventId={eventId} config={config} />}
       </div>
     </div>
   )
