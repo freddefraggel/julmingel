@@ -1,0 +1,142 @@
+/* Admin: låtlistan som fälls ut från höger medan musikquizet körs. */
+.song-drawer__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgb(0 0 0 / 0.45);
+  animation: song-drawer-fade 0.2s ease-out;
+}
+
+.song-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(420px, 100vw);
+  padding: 24px 20px;
+  overflow-y: auto;
+  background: var(--color-surface);
+  border-left: 1px solid var(--color-border);
+  box-shadow: -12px 0 32px rgb(0 0 0 / 0.35);
+  animation: song-drawer-in 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.song-drawer__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.song-drawer__head h2 {
+  margin: 0 0 4px;
+  font-family: var(--font-heading);
+  font-size: 26px;
+}
+
+.song-drawer__close {
+  padding: 4px 8px;
+  border: none;
+  background: none;
+  color: var(--color-text-muted);
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.song-drawer__list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.song-drawer__song {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+
+.song-drawer__number {
+  flex-shrink: 0;
+  width: 28px;
+  font-weight: 800;
+  text-align: center;
+  color: var(--color-text-subtle);
+}
+
+.song-drawer__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.song-drawer__title {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.song-drawer__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.song-drawer__status {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* Spelade låtar dämpas; den som spelas nu lyfts fram i guld. */
+.song-drawer__song--played {
+  opacity: 0.55;
+}
+
+.song-drawer__song--played .song-drawer__status {
+  color: var(--color-green);
+}
+
+.song-drawer__song--now,
+.song-drawer__song--next {
+  outline: 2px solid var(--color-gold);
+}
+
+.song-drawer__song--now .song-drawer__status,
+.song-drawer__song--next .song-drawer__status {
+  color: var(--color-gold);
+}
+
+@keyframes song-drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes song-drawer-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .song-drawer,
+  .song-drawer__backdrop {
+    animation: none;
+  }
+}

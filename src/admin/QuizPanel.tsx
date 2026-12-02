@@ -29,6 +29,7 @@ import {
   yearAnswerStats,
 } from './quiz'
 import { YearAnswers } from './YearAnswers'
+import { SongDrawer } from './SongDrawer'
 import { ThreadQuestionPanel } from './ThreadQuestionPanel'
 import { threadQuestionStep } from './threadQuestion'
 import './country-picker.css'
@@ -218,6 +219,9 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
 
   return (
     <div className="quiz-panel">
+      <div className="quiz-panel__tools">
+        <SongDrawer config={config} plan={plan} current={current} state={state} />
+      </div>
       <div className="quiz-panel__main">
         {current && (
           <>

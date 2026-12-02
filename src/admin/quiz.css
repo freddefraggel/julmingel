@@ -369,3 +369,10 @@
   align-items: center;
   gap: 8px 12px;
 }
+
+/* Låtlistan (SongDrawer): knappen överst till höger i quizet. */
+.quiz-panel__tools {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+}
