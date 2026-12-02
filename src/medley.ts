@@ -161,7 +161,11 @@ export class Medley {
 /** Trådlåtarna som cues i quizets ordning, numrerade som i spellistan. */
 export function medleyCues(config: Pick<EventConfig, 'songs' | 'thread'> | null | undefined): SongCue[] {
   const all = songCues(config?.songs)
-  return threadSongIds(config).flatMap((sId) => all.filter((cue) => cue.songId === sId))
+  const starts = config?.thread?.startMs ?? {}
+  // Medleyt kan börja på ett annat ställe i låten än quizet (config/thread/startMs).
+  return threadSongIds(config).flatMap((sId) =>
+    all.filter((cue) => cue.songId === sId).map((cue) => (typeof starts[sId] === 'number' ? { ...cue, startMs: starts[sId] } : cue)),
+  )
 }
 
 // ── Ett medley per event, delat mellan vyerna ───────────────────────────────

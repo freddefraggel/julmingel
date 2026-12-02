@@ -76,6 +76,15 @@ describe('medleyCues', () => {
     ])
   })
 
+  it('medleyts egen starttid (config/thread/startMs) gäller före låtens vanliga', () => {
+    const withStarts = { ...config, thread: { ...config.thread!, startMs: { s4: 90_000 } } }
+    expect(medleyCues(withStarts).map((c) => [c.songId, c.startMs])).toEqual([
+      ['s2', 20_000],
+      ['s4', 90_000],
+      ['s5', 5_000],
+    ])
+  })
+
   it('ingen tråd ger inga låtar', () => {
     expect(medleyCues({ songs: config.songs })).toEqual([])
     expect(medleyCues(null)).toEqual([])

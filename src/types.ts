@@ -309,6 +309,8 @@ export type ThreadConfig = {
   durationMs: number
   /** Tid per låt i trådmedleyt. */
   medleyMs: number
+  /** sId → var låten börjar i medleyt (ms). Saknas den gäller låtens vanliga starttid. */
+  startMs?: Record<string, number>
 }
 
 /** secret/thread: bara admin, kopieras till reveal/thread i steget `thread`. */

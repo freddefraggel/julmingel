@@ -1,7 +1,7 @@
 // Röd tråd på Förbered kvällen (#173): utkastet i kortet och hur det blir
 // till config/thread och secret/thread. Rena funktioner utan Firebase.
 import type { ThreadConfig, ThreadSecret } from '../types'
-import type { DraftSong } from './preparation'
+import { formatStart, parseStart, type DraftSong } from './preparation'
 
 /** Standardtider från specen: 120 s för tråd-frågan, 10 s per låt i medleyt. */
 export const DEFAULT_THREAD_SECONDS = 120
@@ -28,6 +28,8 @@ export type ThreadDraft = {
   seconds: string
   /** Sekunder per låt i medleyt, som text i fältet. */
   medleySeconds: string
+  /** sId → var låten börjar i medleyt, m:ss som text. Tomt = låtens vanliga starttid. */
+  medleyStarts: Record<string, string>
 }
 
 /** Ett tomt utkast med specens standardtider. */
@@ -39,6 +41,7 @@ export function newThreadDraft(): ThreadDraft {
     titles: {},
     seconds: String(DEFAULT_THREAD_SECONDS),
     medleySeconds: String(DEFAULT_MEDLEY_SECONDS),
+    medleyStarts: {},
   }
 }
 
@@ -55,6 +58,7 @@ export function toThreadDraft(config: ThreadConfig | null | undefined, secret: T
     titles: { ...(secret?.titles ?? {}) },
     seconds: String(config?.durationMs ? Math.round(config.durationMs / 1000) : DEFAULT_THREAD_SECONDS),
     medleySeconds: String(config?.medleyMs ? Math.round(config.medleyMs / 1000) : DEFAULT_MEDLEY_SECONDS),
+    medleyStarts: Object.fromEntries(Object.entries(config?.startMs ?? {}).map(([sId, ms]) => [sId, formatStart(ms)])),
   }
 }
 
@@ -134,6 +138,10 @@ export function threadProblems(
   if (picked.some((s) => !savedSongs?.[s.songId])) list.push('Spara kvällen först, så att alla låtar i tråden finns sparade.')
   if (parseThreadSeconds(draft.seconds) === null) list.push('Tid för tråd-frågan ska vara 10–600 sekunder.')
   if (parseMedleySeconds(draft.medleySeconds) === null) list.push('Trådmedleyt ska vara 3–60 sekunder per låt.')
+  picked.forEach((s) => {
+    const text = draft.medleyStarts[s.songId]?.trim()
+    if (text && parseStart(text) === null) list.push(`Låt ${songs.indexOf(s) + 1}: ”Medley från” ska vara minuter:sekunder, t.ex. 1:05.`)
+  })
   return list
 }
 
@@ -142,8 +150,11 @@ export function toThreadPayload(songs: readonly DraftSong[], draft: ThreadDraft)
   const picked = selectedSongs(songs, draft)
   const songIds: Record<string, true> = {}
   const titles: Record<string, string> = {}
+  const startMs: Record<string, number> = {}
   for (const s of picked) {
     songIds[s.songId] = true
+    const start = draft.medleyStarts[s.songId]?.trim() ? parseStart(draft.medleyStarts[s.songId]!) : null
+    if (start !== null) startMs[s.songId] = start
     const title = (draft.titles[s.songId] ?? suggestedTitle(s)).trim()
     if (title) titles[s.songId] = title
   }
@@ -161,6 +172,7 @@ export function toThreadPayload(songs: readonly DraftSong[], draft: ThreadDraft)
       songIds,
       durationMs: (parseThreadSeconds(draft.seconds) ?? DEFAULT_THREAD_SECONDS) * 1000,
       medleyMs: (parseMedleySeconds(draft.medleySeconds) ?? DEFAULT_MEDLEY_SECONDS) * 1000,
+      ...(Object.keys(startMs).length > 0 ? { startMs } : {}),
     },
     secret,
   }
@@ -179,6 +191,7 @@ export function threadSongRemovals(
   for (const sId of Object.keys(thread?.songIds ?? {})) {
     if (songs[sId]) continue
     changes[`config/thread/songIds/${sId}`] = null
+    changes[`config/thread/startMs/${sId}`] = null
     changes[`secret/thread/titles/${sId}`] = null
   }
   return changes
@@ -189,7 +202,10 @@ export function threadConfigAfter(thread: ThreadConfig | null | undefined, songs
   if (!thread) return undefined
   const songIds = Object.fromEntries(Object.keys(thread.songIds ?? {}).filter((sId) => songs[sId]).map((sId) => [sId, true as const]))
   // Utan låtar finns ingen tråd (hasThread), men tiderna ligger kvar tills admin tar bort tråden.
-  return { ...thread, songIds }
+  if (!thread.startMs) return { ...thread, songIds }
+  const startMs = Object.fromEntries(Object.entries(thread.startMs).filter(([sId]) => songs[sId]))
+  const { startMs: _, ...rest } = thread
+  return Object.keys(startMs).length > 0 ? { ...rest, songIds, startMs } : { ...rest, songIds }
 }
 
 /** secret/thread efter threadSongRemovals. */

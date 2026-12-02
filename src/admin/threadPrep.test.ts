@@ -17,6 +17,26 @@ import {
 const songs: DraftSong[] = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => ({ ...newSong(`s${i}`), title: `Song ${i}`, artist: `Artist ${i}` }))
 const draft = (ids: string[], patch: Partial<ThreadDraft> = {}): ThreadDraft => ({ ...newThreadDraft(), answer: 'Färg', songIds: ids, ...patch })
 
+describe('Medley från: egen starttid per trådlåt', () => {
+  it('sparas i ms bara för valda låtar med ifylld tid, och kommer tillbaka som m:ss', () => {
+    const payload = toThreadPayload(songs, draft(['s2', 's4'], { medleyStarts: { s2: '1:05', s4: '', s6: '0:30' } }))
+    expect(payload.config.startMs).toEqual({ s2: 65_000 })
+    expect(toThreadDraft(payload.config, payload.secret)?.medleyStarts).toEqual({ s2: '1:05' })
+    expect(toThreadPayload(songs, draft(['s2'])).config).not.toHaveProperty('startMs')
+  })
+
+  it('en tid som inte går att läsa ger ett fel', () => {
+    expect(threadProblems(songs, draft(['s2'], { medleyStarts: { s2: 'abc' } }), { s2: true })).toContain(
+      'Låt 2: ”Medley från” ska vara minuter:sekunder, t.ex. 1:05.',
+    )
+  })
+
+  it('en borttagen låts starttid tas bort med låten', () => {
+    const thread = { songIds: { s2: true as const, s4: true as const }, durationMs: 1, medleyMs: 1, startMs: { s2: 1_000, s4: 2_000 } }
+    expect(threadConfigAfter(thread, { s2: {} })).toEqual({ songIds: { s2: true }, durationMs: 1, medleyMs: 1, startMs: { s2: 1_000 } })
+  })
+})
+
 describe('Röd tråd på Förbered kvällen', () => {
   it('standardtiderna är 120 s och 10 s', () => {
     expect(newThreadDraft()).toMatchObject({ seconds: '120', medleySeconds: '10' })
@@ -81,7 +101,7 @@ describe('Röd tråd på Förbered kvällen', () => {
   it('borttagna låtar tas bort ur tråden med egna sökvägar, och bara de', () => {
     const thread = { songIds: { s2: true as const, s4: true as const, s6: true as const }, durationMs: 120_000, medleyMs: 10_000 }
     const kept = { s1: {}, s2: {}, s6: {} }
-    expect(threadSongRemovals(thread, kept)).toEqual({ 'config/thread/songIds/s4': null, 'secret/thread/titles/s4': null })
+    expect(threadSongRemovals(thread, kept)).toEqual({ 'config/thread/songIds/s4': null, 'config/thread/startMs/s4': null, 'secret/thread/titles/s4': null })
     expect(threadSongRemovals(thread, { s2: {}, s4: {}, s6: {} })).toEqual({})
     expect(threadSongRemovals(undefined, kept)).toEqual({})
     expect(threadConfigAfter(thread, kept)).toEqual({ ...thread, songIds: { s2: true, s6: true } })
