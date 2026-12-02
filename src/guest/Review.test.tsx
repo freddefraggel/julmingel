@@ -2,7 +2,7 @@ import { act, cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as data from '../data'
 import type { Answer, EventConfig, EventReveal } from '../types'
-import { earnedStars, pointsSoFar, Review, songTitle, verdictText } from './Review'
+import { earnedStars, pointsSoFar, Review, songTitle, starsSoFar, verdictText } from './Review'
 import { yearsOffText } from './ReviewYear'
 
 vi.mock('../data', () => ({
@@ -81,6 +81,22 @@ describe('Rättning på mobilen', () => {
     const verdict = screen.getByRole('status')
     expect(verdict).toHaveTextContent('Rätt! +2 poäng.')
     expect(within(verdict).getByRole('img', { name: '3 av 3 snabbhetsstjärnor' })).toBeInTheDocument()
+  })
+
+  it('Dina poäng hittills visar också stjärnorna hittills', () => {
+    mocked.subscribeReveal.mockImplementation((_e, callback) => {
+      callback({ correct: { q1: 'B', q2: 'A' }, times: { q2: { openedAt: 0, durationMs: 20_000 } } })
+      return () => {}
+    })
+    render(<Review eventId="demo" uid="u1" config={config} live={{ stage: 'wrapup', wrapup: { step: 'review', qId: 'q2' } }} />)
+    expect(screen.getByLabelText('3 stjärnor')).toHaveTextContent('★ 3')
+  })
+
+  it('starsSoFar: summan för rättade frågor med tider, bara för svar som ger poäng', () => {
+    const times = { q1: { openedAt: 0, durationMs: 20_000 }, q2: { openedAt: 0, durationMs: 20_000 } }
+    const answers = { q1: { choice: 'B' as const, at: 1_000 }, q2: { choice: 'A' as const, at: 12_000 }, q3: { choice: 'C' as const, at: 1_000 } }
+    expect(starsSoFar({ q1: 'B', q2: 'A', q3: 'D' }, answers, times)).toBe(4)
+    expect(starsSoFar({ q1: 'B' }, answers, undefined)).toBe(0)
   })
 
   it('inga stjärnor vid fel svar, eller när tiderna saknas', () => {
