@@ -304,6 +304,8 @@ function Prepare({ eventId }: { eventId: string }) {
             extraPoints={hasThread(saved.config) ? THREAD_MAX_POINTS : 0}
           />
           <ThreadCard
+            eventId={eventId}
+            player={playerConfig}
             songs={draft.songs}
             savedSongs={saved.config?.songs}
             savedConfig={saved.config?.thread}
