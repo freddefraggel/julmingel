@@ -95,7 +95,14 @@ describe('uppspelningsmenyn', () => {
     expect(within(alert).queryByRole('button', { name: 'Byt till Spotify' })).not.toBeInTheDocument()
     fireEvent.click(within(alert).getByRole('button', { name: 'Försök igen' }))
     await waitFor(() => expect(mocked.sendPlayerRequest).toHaveBeenCalledWith('demo', expect.objectContaining({ id: 'r2', action: 'play', songId: 's2', startMs: 45_000 })))
-    fireEvent.click(within(alert).getByRole('button', { name: 'Byt till manuellt' }))
+    // Knapparna är avstängda medan Försök igen pågår: vänta tills de går att trycka på igen,
+    // annars ignoreras klicket när maskinen är långsam (föll i CI).
+    const manual = await waitFor(() => {
+      const button = within(screen.getByRole('alert')).getByRole('button', { name: 'Byt till manuellt' })
+      expect(button).toBeEnabled()
+      return button
+    })
+    fireEvent.click(manual)
     await waitFor(() => expect(mocked.savePlayerConfig).toHaveBeenCalledWith('demo', { mode: 'manual' }))
   })
 
