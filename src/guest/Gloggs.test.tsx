@@ -18,7 +18,7 @@ vi.mock('../data', () => ({
   subscribeOwnGuess: vi.fn(() => () => {}),
   saveGuess: vi.fn(() => Promise.resolve()),
   saveNote: vi.fn(() => Promise.resolve()),
-  getAssets: vi.fn(),
+  subscribeAssets: vi.fn(),
 }))
 
 const mocked = vi.mocked(data)
@@ -80,7 +80,10 @@ describe('Kvällens glögger från Hem', () => {
       callback({})
       return () => {}
     })
-    mocked.getAssets.mockResolvedValue({})
+    mocked.subscribeAssets.mockImplementation((_e, callback) => {
+    callback({})
+    return () => {}
+  })
   })
 
   it('öppnas från Hem och Tillbaka går till Hem', () => {

@@ -17,7 +17,7 @@ vi.mock('../data', () => ({
   subscribeOwnRatings: vi.fn(),
   subscribeNotes: vi.fn(() => () => {}),
   saveNote: vi.fn(() => Promise.resolve()),
-  getAssets: vi.fn(),
+  subscribeAssets: vi.fn(),
 }))
 
 const mocked = vi.mocked(data)
@@ -83,7 +83,10 @@ describe('Hem efter kvällen', () => {
       callback({})
       return () => {}
     })
-    mocked.getAssets.mockResolvedValue({})
+    mocked.subscribeAssets.mockImplementation((_e, callback) => {
+    callback({})
+    return () => {}
+  })
     mocked.subscribeResults.mockImplementation((_e, callback) => {
       callback({ leaderboard: { u1: { name: 'Anna', rank: 1, points: 9, stars: 20 } } })
       return () => {}

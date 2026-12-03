@@ -17,7 +17,7 @@ vi.mock('../data', () => ({
   subscribeOwnGuest: vi.fn(),
   subscribeOwnRatings: vi.fn(),
   subscribeNotes: vi.fn(() => () => {}),
-  getAssets: vi.fn(),
+  subscribeAssets: vi.fn(),
 }))
 
 const mocked = vi.mocked(data)
@@ -177,7 +177,10 @@ describe('Röd tråd avslöjas hos gästen (#180)', () => {
       callback({})
       return () => {}
     })
-    mocked.getAssets.mockResolvedValue({})
+    mocked.subscribeAssets.mockImplementation((_e, callback) => {
+    callback({})
+    return () => {}
+  })
     render(<GuestLive eventId="demo" uid="u1" guest={anna} />)
     act(() => pushLive({ stage: 'wrapup', wrapup: { step: 'guess' } }))
     expect(mocked.subscribeOwnThreadAnswer).not.toHaveBeenCalled()

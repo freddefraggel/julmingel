@@ -17,7 +17,7 @@ vi.mock('../data', () => ({
   subscribeOwnRatings: vi.fn(),
   subscribeNotes: vi.fn(() => () => {}),
   saveNote: vi.fn(() => Promise.resolve()),
-  getAssets: vi.fn(),
+  subscribeAssets: vi.fn(),
 }))
 
 const mocked = vi.mocked(data)
@@ -183,7 +183,10 @@ describe('Gissa glöggen i kvällens flöde', () => {
       callback({})
       return () => {}
     })
-    mocked.getAssets.mockResolvedValue({})
+    mocked.subscribeAssets.mockImplementation((_e, callback) => {
+    callback({})
+    return () => {}
+  })
     render(<GuestLive eventId="demo" uid="u1" guest={anna} />)
     act(() => pushLive({ stage: 'wrapup', wrapup: { step: 'guess' } }))
     expect(screen.getByRole('heading', { name: 'Vilken glögg är vilken?' })).toBeInTheDocument()

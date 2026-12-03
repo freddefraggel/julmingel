@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { getAssets, subscribeConfig, subscribeLive, subscribeNotes, subscribeOwnGuess, subscribeOwnGuest, subscribeOwnRatings } from '../data'
+import { subscribeAssets, subscribeConfig, subscribeLive, subscribeNotes, subscribeOwnGuess, subscribeOwnGuest, subscribeOwnRatings } from '../data'
 import type { EventConfig, Guess as GuessData, Guest, GuestNotes, GuestRatings, LiveState } from '../types'
 import { useWakeLock } from '../ui'
 import { GuestAssets } from './assets'
@@ -59,18 +59,10 @@ export function GuestLive({ eventId, uid, guest: initialGuest }: Props) {
     return () => unsubscribers.forEach((unsubscribe) => unsubscribe())
   }, [eventId, uid])
 
-  // Förladdning: alla bilder en gång, inte som prenumeration.
-  useEffect(() => {
-    let active = true
-    getAssets(eventId)
-      .then((loaded) => {
-        if (active) setAssets(loaded)
-      })
-      .catch(() => {})
-    return () => {
-      active = false
-    }
-  }, [eventId])
+  // Kvällens bilder som prenumeration: alla laddas när gästen kommer in, och bilder som
+  // admin lägger till under kvällen (t.ex. en ny bildfråga) kommer fram utan omladdning.
+  // Efter första hämtningen skickar databasen bara ändringarna.
+  useEffect(() => subscribeAssets(eventId, setAssets, () => {}), [eventId])
 
   const stage = live?.stage
   // Steget i rättning och avslöjande, bara när kvällen är där.
