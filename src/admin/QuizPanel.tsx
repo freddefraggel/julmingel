@@ -220,7 +220,15 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
   return (
     <div className="quiz-panel">
       <div className="quiz-panel__tools">
-        <SongDrawer config={config} plan={plan} current={current} state={state} />
+        <SongDrawer
+          config={config}
+          plan={plan}
+          current={current}
+          state={state}
+          disabled={disabled}
+          // Hoppa hit (testning): quizet står still på låtens första fråga, och Spela låt N startar den.
+          onJump={(qId) => void save(() => setQuizIdle(eventId, qId))}
+        />
       </div>
       <div className="quiz-panel__main">
         {current && (

@@ -8,7 +8,8 @@ import './song-drawer.css'
 
 export type SongStatus = 'played' | 'now' | 'next' | 'later'
 
-export type SongOverviewRow = { cue: SongCue; questions: number; status: SongStatus }
+/** `qId`: låtens första fråga, dit Hoppa hit ställer quizet. */
+export type SongOverviewRow = { cue: SongCue; qId: string; questions: number; status: SongStatus }
 
 /**
  * Låtarna i quizet med status: spelade, den som spelas nu (eller står näst på
@@ -24,7 +25,7 @@ export function songOverview(
   for (const p of plan) {
     const last = rows[rows.length - 1]
     if (last && last.cue.songId === p.cue.songId) last.questions++
-    else rows.push({ cue: p.cue, questions: 1, status: 'later' })
+    else rows.push({ cue: p.cue, qId: p.qId, questions: 1, status: 'later' })
   }
   const at = current?.cue.number ?? null
   // Alla frågor klara: allt är spelat.
@@ -43,10 +44,13 @@ type Props = {
   plan: readonly PlannedQuestion[]
   current: PlannedQuestion | null
   state: string
+  /** Hoppa hit: ställer quizet på låtens första fråga. Utan den går det inte att hoppa. */
+  onJump?: (qId: string) => Promise<void> | void
+  disabled?: boolean
 }
 
 /** Admin: knappen *Låtlista* och listan över quizets låtar, som fälls ut från höger. */
-export function SongDrawer({ config, plan, current, state }: Props) {
+export function SongDrawer({ config, plan, current, state, onJump, disabled = false }: Props) {
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
@@ -57,6 +61,13 @@ export function SongDrawer({ config, plan, current, state }: Props) {
   }, [open])
 
   const rows = songOverview(plan, current, state)
+
+  function jump(row: SongOverviewRow) {
+    if (!onJump) return
+    if (state === 'open' && !window.confirm(`En fråga är öppen. Hoppa till låt ${row.cue.number} ändå?`)) return
+    setOpen(false)
+    void onJump(row.qId)
+  }
   const played = rows.filter((r) => r.status === 'played').length
 
   return (
@@ -93,6 +104,17 @@ export function SongDrawer({ config, plan, current, state }: Props) {
                       </span>
                     </span>
                     {STATUS_LABEL[r.status] && <span className="song-drawer__status">{STATUS_LABEL[r.status]}</span>}
+                    {onJump && r.status !== 'now' && r.status !== 'next' && (
+                      <button
+                        type="button"
+                        className="song-drawer__jump"
+                        disabled={disabled}
+                        aria-label={`Hoppa till låt ${r.cue.number}`}
+                        onClick={() => jump(r)}
+                      >
+                        Hoppa hit
+                      </button>
+                    )}
                   </li>
                 )
               })}

@@ -140,3 +140,27 @@
     animation: none;
   }
 }
+
+/* Hoppa hit: ställer quizet på låten. */
+.song-drawer__jump {
+  flex-shrink: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.song-drawer__jump:hover:not(:disabled) {
+  border-color: var(--color-gold);
+  color: var(--color-gold);
+}
+
+.song-drawer__jump:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
