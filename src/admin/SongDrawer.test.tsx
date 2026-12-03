@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { EventConfig } from '../types'
 import { quizPlan } from './quiz'
 import { SongDrawer, songOverview } from './SongDrawer'
@@ -55,5 +55,35 @@ describe('Låtlista (admin)', () => {
     expect(items[2]).toHaveTextContent('Jingle Bell Rock – Bobby Helms')
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
+
+describe('Hoppa hit', () => {
+  it('ställer quizet på låtens första fråga och stänger listan', () => {
+    const onJump = vi.fn()
+    render(<SongDrawer config={config} plan={plan} current={at('q1')} state="playing" onJump={onJump} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Låtlista' }))
+    // Låten som spelas nu kan man inte hoppa till.
+    expect(screen.queryByRole('button', { name: 'Hoppa till låt 1' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Hoppa till låt 3' }))
+    expect(onJump).toHaveBeenCalledWith('q4')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('frågar först när en fråga är öppen', () => {
+    const onJump = vi.fn()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    render(<SongDrawer config={config} plan={plan} current={at('q3')} state="open" onJump={onJump} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Låtlista' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Hoppa till låt 1' }))
+    expect(confirm).toHaveBeenCalledWith('En fråga är öppen. Hoppa till låt 1 ändå?')
+    expect(onJump).not.toHaveBeenCalled()
+    confirm.mockRestore()
+  })
+
+  it('utan onJump finns inga hoppknappar', () => {
+    render(<SongDrawer config={config} plan={plan} current={at('q3')} state="playing" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Låtlista' }))
+    expect(screen.queryByRole('button', { name: /Hoppa till/ })).not.toBeInTheDocument()
   })
 })
