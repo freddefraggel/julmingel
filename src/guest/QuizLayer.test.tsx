@@ -14,7 +14,7 @@ vi.mock('../data', () => ({
   subscribeOwnGuess: vi.fn(() => () => {}),
   saveGuess: vi.fn(() => Promise.resolve()),
   saveNote: vi.fn(() => Promise.resolve()),
-  getAssets: vi.fn(),
+  subscribeAssets: vi.fn(),
   subscribeServerTimeOffset: vi.fn(),
   subscribeOwnAnswer: vi.fn(() => () => {}),
   sendAnswer: vi.fn(),
@@ -74,7 +74,10 @@ beforeEach(() => {
     callback(0)
     return () => {}
   })
-  mocked.getAssets.mockResolvedValue({})
+  mocked.subscribeAssets.mockImplementation((_e, callback) => {
+    callback({})
+    return () => {}
+  })
 })
 
 afterEach(() => {

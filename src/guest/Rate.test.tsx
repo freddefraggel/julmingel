@@ -16,7 +16,7 @@ vi.mock('../data', () => ({
   subscribeOwnGuess: vi.fn(() => () => {}),
   saveGuess: vi.fn(() => Promise.resolve()),
   saveNote: vi.fn(() => Promise.resolve()),
-  getAssets: vi.fn(),
+  subscribeAssets: vi.fn(),
   subscribeReveal: vi.fn(() => () => {}),
   subscribeOwnAnswer: vi.fn(() => () => {}),
 }))
@@ -269,7 +269,10 @@ describe('Ranka glögg i kvällens flöde', () => {
       callback({})
       return () => {}
     })
-    mocked.getAssets.mockResolvedValue({})
+    mocked.subscribeAssets.mockImplementation((_e, callback) => {
+    callback({})
+    return () => {}
+  })
   })
 
   it('Hem öppnar Ranka glögg, och Tillbaka går till Hem', () => {

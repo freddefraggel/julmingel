@@ -22,7 +22,7 @@ vi.mock('../data', () => ({
   subscribeOwnGuess: vi.fn(() => () => {}),
   saveGuess: vi.fn(() => Promise.resolve()),
   saveNote: vi.fn(() => Promise.resolve()),
-  getAssets: vi.fn(),
+  subscribeAssets: vi.fn(),
 }))
 
 const mocked = vi.mocked(data)
@@ -58,7 +58,10 @@ beforeEach(() => {
   ] as ReturnType<typeof vi.fn>[]) {
     subscribe.mockReturnValue(() => {})
   }
-  mocked.getAssets.mockResolvedValue({})
+  mocked.subscribeAssets.mockImplementation((_e, callback) => {
+    callback({})
+    return () => {}
+  })
 })
 
 afterEach(cleanup)
@@ -148,7 +151,7 @@ describe('registrering', () => {
     await waitFor(() =>
       expect(mocked.subscribeOwnGuest).toHaveBeenCalledWith('demo', 'u1', expect.any(Function), expect.any(Function)),
     )
-    expect(mocked.getAssets).toHaveBeenCalledTimes(1)
+    expect(mocked.subscribeAssets).toHaveBeenCalledTimes(1)
   })
 
   it('kräver ett namn', async () => {

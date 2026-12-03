@@ -15,7 +15,7 @@ vi.mock('../data', () => ({
   subscribeOwnGuess: vi.fn(() => () => {}),
   saveGuess: vi.fn(() => Promise.resolve()),
   saveNote: vi.fn(() => Promise.resolve()),
-  getAssets: vi.fn(),
+  subscribeAssets: vi.fn(),
   subscribeServerTimeOffset: vi.fn(() => () => {}),
   subscribeOwnAnswer: vi.fn(() => () => {}),
 }))
@@ -148,7 +148,10 @@ describe('GuestLive', () => {
       callback({ '1': { c1: 5 } })
       return () => {}
     })
-    mocked.getAssets.mockResolvedValue({ img1: 'data:image/webp;base64,AAA' })
+    mocked.subscribeAssets.mockImplementation((_e, callback) => {
+      callback({ img1: 'data:image/webp;base64,AAA' })
+      return () => {}
+    })
   })
 
   it('följer live/ när admin startar kvällen', () => {
@@ -188,13 +191,13 @@ describe('GuestLive', () => {
     expect(screen.getByRole('heading', { name: 'Lyssna noga …' })).toBeInTheDocument()
   })
 
-  it('förladdar bilderna en gång, även när live/ ändras', async () => {
+  it('prenumererar på bilderna en gång, även när live/ ändras', async () => {
     render(<GuestLive eventId="demo" uid="u1" guest={anna} />)
     act(() => pushLive({ stage: 'evening' }))
     act(() => pushLive({ stage: 'evening' }))
     await act(async () => {})
-    expect(mocked.getAssets).toHaveBeenCalledTimes(1)
-    expect(mocked.getAssets).toHaveBeenCalledWith('demo')
+    expect(mocked.subscribeAssets).toHaveBeenCalledTimes(1)
+    expect(mocked.subscribeAssets).toHaveBeenCalledWith('demo', expect.any(Function), expect.any(Function))
   })
 })
 
