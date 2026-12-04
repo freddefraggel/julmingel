@@ -1,6 +1,6 @@
 // Sonos över det lokala nätet med paketet `sonos` (npm, MIT).
 import { DeviceDiscovery, Sonos } from 'sonos'
-import { fadeSteps, NOTHING_PLAYING, sonosSpotifyMetadata, sonosSpotifyUri, upnpErrorCode } from './logic.mjs'
+import { fadeSteps, NOTHING_PLAYING, queuePlan, sonosSpotifyMetadata, sonosSpotifyUri, upnpErrorCode } from './logic.mjs'
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -14,6 +14,17 @@ async function quiet(action) {
 }
 
 /** Väntar tills enheten spelar, högst 8 s. */
+/** Var quizlåten ska läggas i rummets kö (#229). Går det inte att läsa ersätts kön som förut. */
+async function currentQueuePlan(device) {
+  try {
+    const av = device.avTransportService()
+    const [media, position] = await Promise.all([av.GetMediaInfo(), av.GetPositionInfo()])
+    return queuePlan({ currentUri: media?.CurrentURI, nrTracks: media?.NrTracks, track: position?.Track })
+  } catch {
+    return { mode: 'replace' }
+  }
+}
+
 async function waitForPlaying(device, message) {
   const start = Date.now()
   while ((await device.getCurrentState()) !== 'playing') {
@@ -86,22 +97,32 @@ export function createSonos({ host, sid, sn, log = () => {} }) {
     },
     /**
      * Spelar en Spotify-låt i rummet från startMs (#147), utan att låtens början hörs:
-     * volym 0 → ersätt kön med låten → spela → vänta på PLAYING → hoppa till
+     * volym 0 → lägg låten i kön → spela den → vänta på PLAYING → hoppa till
      * startMs → tona upp till volume på ungefär 1 s.
+     *
+     * Kön (#229): spelar Sonos från sin egen kö läggs quizlåten direkt efter
+     * spåret som spelar och spelas i stället för det, så att resten av kön ligger
+     * kvar och fortsätter efter quizlåten. Annars ersätts kön som förut.
      */
     async play({ room, spotifyUri, startMs = 0, volume = 20 }) {
       if (!sid || !sn) throw new Error('SONOS_SPOTIFY_SID och SONOS_SPOTIFY_SN saknas i bridge/.env.')
       const uri = sonosSpotifyUri(spotifyUri, sid, sn)
       if (!uri) throw new Error(`Låten har ingen giltig Spotify-länk (${spotifyUri ?? 'saknas'}).`)
       const device = await coordinator(room)
+      const plan = await currentQueuePlan(device)
       await device.setVolume(0)
-      await device.flush()
+      if (plan.mode === 'replace') await device.flush()
+      let queued
       try {
-        await device.queue({ uri, metadata: sonosSpotifyMetadata(spotifyUri, sid) })
+        queued = await device.queue({ uri, metadata: sonosSpotifyMetadata(spotifyUri, sid) }, plan.mode === 'insert' ? plan.position : 0)
       } catch (e) {
         throw new Error(`Sonos hittar inte låten via Spotify. Är Spotify kopplat i Sonos-appen? (${e.message})`)
       }
       await device.selectQueue()
+      if (plan.mode === 'insert') {
+        // Hoppa till quizlåten; spåret som spelade hoppas över, resten av kön ligger kvar.
+        await device.selectTrack(Number(queued?.FirstTrackNumberEnqueued) || plan.position)
+      }
       await device.play()
       await waitForPlaying(device, 'Sonos började aldrig spela låten.')
       if (startMs > 0) {
@@ -113,7 +134,7 @@ export function createSonos({ host, sid, sn, log = () => {} }) {
         await device.setVolume(level)
         await sleep(200)
       }
-      log(`Spelar i ${room} från ${Math.round(startMs / 1000)} s, volym ${volume}.`)
+      log(`Spelar i ${room} från ${Math.round(startMs / 1000)} s, volym ${volume}${plan.mode === 'insert' ? `, inlagd som spår ${plan.position} i kön` : ''}.`)
     },
     /** Spelar rummet just nu? */
     async isPlaying(room) {
