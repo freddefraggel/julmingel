@@ -111,3 +111,20 @@ export function sonosSpotifyMetadata(spotifyUri, sid) {
   const service = Number(sid) * 256 + 7
   return `<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" xmlns:r="urn:schemas-rinconnetworks-com:metadata-1-0/" xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/"><item id="00032020spotify%3atrack%3a${id}" restricted="true"><dc:title></dc:title><upnp:class>object.item.audioItem.musicTrack</upnp:class><desc id="cdudn" nameSpace="urn:schemas-rinconnetworks-com:metadata-1-0/">SA_RINCON${service}_X_#Svc${service}-0-Token</desc></item></DIDL-Lite>`
 }
+
+/**
+ * Var quizlåten läggs (#229): spelar Sonos från sin egen kö läggs den direkt
+ * efter spåret som spelar, så att kvällens spellista ligger kvar och fortsätter
+ * efter quizlåten. Låten som spelade hoppas över. Är kön tom, eller spelar
+ * Sonos något annat (Spotify Connect, radio, linjeingång), ersätts kön som förut.
+ *
+ * @param {{ currentUri?: string, nrTracks?: number|string, track?: number|string }} info
+ *   CurrentURI och NrTracks från GetMediaInfo, Track från GetPositionInfo.
+ * @returns {{ mode: 'insert', position: number } | { mode: 'replace' }}
+ */
+export function queuePlan({ currentUri, nrTracks, track } = {}) {
+  const tracks = Number(nrTracks)
+  const current = Number(track)
+  if (!String(currentUri ?? '').startsWith('x-rincon-queue:') || !(tracks > 0)) return { mode: 'replace' }
+  return { mode: 'insert', position: Math.min(Math.max(current, 0), tracks) + 1 }
+}

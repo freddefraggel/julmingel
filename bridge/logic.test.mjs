@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bridgeSettings, decide, EMULATOR_BRIDGE, sonosErrorText, upnpErrorCode, fadeSteps, MAX_AGE_MS, parseEnv, sonosSpotifyMetadata, sonosSpotifyUri } from './logic.mjs'
+import { bridgeSettings, decide, EMULATOR_BRIDGE, sonosErrorText, upnpErrorCode, fadeSteps, MAX_AGE_MS, parseEnv, queuePlan, sonosSpotifyMetadata, sonosSpotifyUri } from './logic.mjs'
 
 const now = 1_000_000
 const request = { id: 'r1', action: 'play', songId: 's1', startMs: 45_000, at: now - 1_000 }
@@ -107,5 +107,26 @@ describe('Sonos-fel som begriplig text (#163)', () => {
     expect(sonosErrorText(soap(712))).toBe('Sonos-fel (kod 712).')
     expect(sonosErrorText('Hittar inget Sonos-rum som heter Garaget.')).toBe('Hittar inget Sonos-rum som heter Garaget.')
     expect(sonosErrorText(soap(701))).not.toContain('<')
+  })
+})
+
+describe('queuePlan: quizlåten i pågående kö (#229)', () => {
+  const queue = 'x-rincon-queue:RINCON_347E5C0A1B2C01400#0'
+
+  it('spelar Sonos från kön: direkt efter spåret som spelar', () => {
+    expect(queuePlan({ currentUri: queue, nrTracks: '22', track: '1' })).toEqual({ mode: 'insert', position: 2 })
+    expect(queuePlan({ currentUri: queue, nrTracks: 22, track: 22 })).toEqual({ mode: 'insert', position: 23 })
+  })
+
+  it('tom kö, eller något annat än kön (Spotify Connect, radio): ersätt kön som förut', () => {
+    expect(queuePlan({ currentUri: queue, nrTracks: '0', track: '0' })).toEqual({ mode: 'replace' })
+    expect(queuePlan({ currentUri: 'x-sonos-vli:RINCON_347E5C0A1B2C01400:2,spotify:abc', nrTracks: '1', track: '1' })).toEqual({ mode: 'replace' })
+    expect(queuePlan({ currentUri: 'x-rincon-mp3radio://example.com/stream', nrTracks: '1', track: '1' })).toEqual({ mode: 'replace' })
+    expect(queuePlan({})).toEqual({ mode: 'replace' })
+  })
+
+  it('konstigt spårnummer: aldrig utanför kön', () => {
+    expect(queuePlan({ currentUri: queue, nrTracks: '5', track: '0' })).toEqual({ mode: 'insert', position: 1 })
+    expect(queuePlan({ currentUri: queue, nrTracks: '5', track: '9' })).toEqual({ mode: 'insert', position: 6 })
   })
 })
