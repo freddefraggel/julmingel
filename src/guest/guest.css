@@ -1957,3 +1957,55 @@ button.guess-row {
   font-weight: 700;
   color: var(--color-text-muted);
 }
+
+/* Alla glögger: hela listan per klass, under Kvällens glögg. */
+.leaderboard__ranking {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.leaderboard__ranking + .leaderboard__ranking {
+  margin-top: 10px;
+}
+
+.leaderboard__ranking-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.leaderboard__ranking-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--color-surface-2);
+}
+
+.leaderboard__ranking-place {
+  flex-shrink: 0;
+  width: 22px;
+  font-weight: 800;
+  color: var(--color-text-subtle);
+}
+
+.leaderboard__ranking-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.leaderboard__ranking-avg {
+  flex-shrink: 0;
+  font-weight: 800;
+}
+
+.leaderboard__ranking-row--first .leaderboard__ranking-name,
+.leaderboard__ranking-row--first .leaderboard__ranking-avg {
+  color: var(--color-gold);
+}

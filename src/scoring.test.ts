@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Answer, AnswerValue, Choice, GuestRatings } from './types'
-import { gloggOfEvening, maxPointsFor, pointsFor, score, starsFor, toLeaderboard, type QuizConfig } from './scoring'
+import { gloggAverages, gloggOfEvening, rankGloggs, maxPointsFor, pointsFor, score, starsFor, toLeaderboard, type QuizConfig } from './scoring'
 
 const timing = { openedAt: 1_000_000, durationMs: 20_000 }
 /** Svar när `left` av tiden är kvar (0–1). */
@@ -271,5 +271,23 @@ describe('gloggOfEvening', () => {
   it('klass utan betyg saknas, tomma indata ger tomt svar', () => {
     expect(gloggOfEvening({ u1: { '1': { smak: 3 } } }, guests, criteria, numbers)).not.toHaveProperty('alkfri')
     expect(gloggOfEvening(undefined, undefined, undefined, undefined)).toEqual({})
+  })
+})
+
+describe('hela glögglistan', () => {
+  it('snittet per glögg och klass, och listan högst först med samma vinnare som Kvällens glögg', () => {
+    const guests = { u1: { class: 'vanlig' as const }, u2: { class: 'vanlig' as const } }
+    const criteria = { c1: { lowIsGood: false }, c2: { lowIsGood: true } }
+    const numbers = { vanlig: { '1': 'ga', '2': 'gb', '3': 'gc' } }
+    const ratings = {
+      u1: { '1': { c1: 5, c2: 1 }, '2': { c1: 3, c2: 3 }, '3': { c1: 5 } },
+      u2: { '1': { c1: 4, c2: 2 }, '2': { c1: 2, c2: 4 }, '3': { c1: 5 } },
+    } as unknown as Record<string, GuestRatings>
+    const averages = gloggAverages(ratings, guests, criteria, numbers)
+    expect(averages).toEqual({ vanlig: { ga: 4.5, gb: 2.5, gc: 5 } })
+    expect(rankGloggs(averages.vanlig).map((g) => g.gId)).toEqual(['gc', 'ga', 'gb'])
+    expect(gloggOfEvening(ratings, guests, criteria, numbers)).toEqual({ vanlig: { gId: 'gc', avg: 5 } })
+    expect(rankGloggs({ gb: 4, ga: 4 }).map((g) => g.gId)).toEqual(['ga', 'gb'])
+    expect(rankGloggs(undefined)).toEqual([])
   })
 })
