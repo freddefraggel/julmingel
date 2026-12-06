@@ -90,6 +90,20 @@ describe('Topplistan på mobilen', () => {
     expect(names()).toEqual(['1Anna9 p0', '2Eva · du2 p0'])
   })
 
+  it('Alla glögger: hela listan per klass, högst snitt först', () => {
+    render(<Leaderboard eventId="demo" uid="u5" guestClass="vanlig" config={config} step={4} final />)
+    act(() =>
+      pushResults({
+        leaderboard: { u5: entry('Eva', 1, 2) },
+        gloggOfEvening: { vanlig: { gId: 'g1', avg: 4.6 } },
+        gloggRanking: { vanlig: { g2: 3.25, g1: 4.6 }, alkfri: { g3: 4.83 } },
+      }),
+    )
+    const vanlig = screen.getByRole('region', { name: 'Alla glögger vanlig' })
+    expect(within(vanlig).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['1Portvinsglögg4,6', '2' + (config.gloggs?.g2?.name ?? '') + '3,3'])
+    expect(screen.getByRole('region', { name: 'Alla glögger alkoholfri' })).toHaveTextContent('Äppelglögg4,8')
+  })
+
   it('Kvällens glögg visar båda klasserna för alla, också en klass utan betyg', () => {
     render(<Leaderboard eventId="demo" uid="u5" guestClass="vanlig" config={config} step={4} final />)
     act(() => pushResults({ leaderboard: { u5: entry('Eva', 1, 2) }, gloggOfEvening: { vanlig: { gId: 'g1', avg: 4 } } }))
