@@ -91,6 +91,7 @@ describe('Avslöja topplistan hos admin', () => {
         'live/wrapup/revealStep': 4,
         'results/leaderboard/u1': { points: 8, stars: 12, rank: 1, name: 'Anna' },
         'results/gloggOfEvening': { vanlig: { gId: 'g1', avg: 5 } },
+        'results/gloggRanking': { vanlig: expect.objectContaining({ g1: 5 }) },
       }),
     )
   })

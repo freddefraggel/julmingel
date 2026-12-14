@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { loadResultsInput, writeResults, type ResultsInput } from '../data'
-import { gloggOfEvening, score, threadScoreInput } from '../scoring'
+import { gloggAverages, gloggOfEvening, score, threadScoreInput } from '../scoring'
 import type { EventConfig, Guest, LiveState } from '../types'
 import { Button } from '../ui'
 import { CLASS_LABEL, CLASSES } from './preparation'
@@ -47,13 +47,14 @@ export function RevealPanel({ eventId, config, live, guests, disabled, save }: P
   const thread = live?.thread?.state === 'graded' ? threadScoreInput(config, input.threadAnswers, input.threadGrades) : undefined
   const rows = score(input.answers, input.correct, input.quizTimes, guests, thread)
   const glogg = gloggOfEvening(input.ratings, guests, config?.criteria, input.numbers)
+  const ranking = gloggAverages(input.ratings, guests, config?.criteria, input.numbers)
   const step = (live?.wrapup?.revealStep ?? null) as RevealStep | null
   const top = rows.slice(0, TOP)
   const rest = rows.slice(TOP)
 
   function next() {
     if (step === null) void save(() => writeResults(eventId, startChanges(rows)))
-    else if (step < TOP) void save(() => writeResults(eventId, stepChanges(rows, (step + 1) as Exclude<RevealStep, 0>, glogg)))
+    else if (step < TOP) void save(() => writeResults(eventId, stepChanges(rows, (step + 1) as Exclude<RevealStep, 0>, glogg, ranking)))
   }
 
   const nextLabel = step === null ? 'Visa plats 5 och nedåt' : step < TOP ? stepLabel((step + 1) as Exclude<RevealStep, 0>) : null

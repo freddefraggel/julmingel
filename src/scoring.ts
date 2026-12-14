@@ -142,6 +142,24 @@ export function gloggOfEvening(
   criteria: Record<string, Pick<Criterion, 'lowIsGood'>> | undefined,
   numbers: Partial<Record<GuestClass, Record<GloggNumber, string>>> | undefined,
 ): Partial<Record<GuestClass, GloggOfEvening>> {
+  const result: Partial<Record<GuestClass, GloggOfEvening>> = {}
+  for (const [cls, averages] of Object.entries(gloggAverages(ratings, guests, criteria, numbers)) as [GuestClass, Record<string, number>][]) {
+    const best = rankGloggs(averages)[0]
+    if (best) result[cls] = best
+  }
+  return result
+}
+
+/**
+ * Hela glögglistan: snittet per glögg och klass, räknat som Kvällens glögg.
+ * Skrivs till `results/gloggRanking/{class}/{gId}` så att gästerna ser alla glögger.
+ */
+export function gloggAverages(
+  ratings: Record<string, GuestRatings> | undefined,
+  guests: Record<string, Pick<Guest, 'class'>> | undefined,
+  criteria: Record<string, Pick<Criterion, 'lowIsGood'>> | undefined,
+  numbers: Partial<Record<GuestClass, Record<GloggNumber, string>>> | undefined,
+): Partial<Record<GuestClass, Record<string, number>>> {
   const sums = new Map<GuestClass, Map<string, { sum: number; count: number }>>()
 
   for (const [uid, byNumber] of Object.entries(ratings ?? {})) {
@@ -163,16 +181,18 @@ export function gloggOfEvening(
     }
   }
 
-  const result: Partial<Record<GuestClass, GloggOfEvening>> = {}
+  const result: Partial<Record<GuestClass, Record<string, number>>> = {}
   for (const [cls, perGlogg] of sums) {
-    let best: GloggOfEvening | undefined
-    for (const [gId, { sum, count }] of perGlogg) {
-      const avg = sum / count
-      if (!best || avg > best.avg || (avg === best.avg && gId < best.gId)) best = { gId, avg }
-    }
-    if (best) result[cls] = best
+    result[cls] = Object.fromEntries([...perGlogg].map(([gId, { sum, count }]) => [gId, sum / count]))
   }
   return result
+}
+
+/** Glöggerna efter snitt, högst först; lika snitt sorteras på gId (samma vinnare som Kvällens glögg). */
+export function rankGloggs(averages: Record<string, number> | null | undefined): GloggOfEvening[] {
+  return Object.entries(averages ?? {})
+    .map(([gId, avg]) => ({ gId, avg }))
+    .sort((a, b) => b.avg - a.avg || (a.gId < b.gId ? -1 : 1))
 }
 
 /**

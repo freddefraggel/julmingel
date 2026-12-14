@@ -28,6 +28,7 @@ export function startChanges(rows: readonly ScoreRow[]): Record<string, unknown>
     'secret/leaderboard': toLeaderboard([...rows]),
     'results/leaderboard': toLeaderboard(rows.slice(TOP)),
     'results/gloggOfEvening': null,
+    'results/gloggRanking': null,
     'live/wrapup/revealStep': 0,
   }
 }
@@ -40,11 +41,15 @@ export function stepChanges(
   rows: readonly ScoreRow[],
   step: Exclude<RevealStep, 0>,
   gloggOfEvening: Partial<Record<GuestClass, GloggOfEvening>>,
+  gloggRanking?: Partial<Record<GuestClass, Record<string, number>>>,
 ): Record<string, unknown> {
   const changes: Record<string, unknown> = { 'live/wrapup/revealStep': step }
   const row = rowForStep(rows, step)
   if (row) changes[`results/leaderboard/${row.uid}`] = entry(row)
-  if (step === TOP) changes['results/gloggOfEvening'] = gloggOfEvening
+  if (step === TOP) {
+    changes['results/gloggOfEvening'] = gloggOfEvening
+    if (gloggRanking) changes['results/gloggRanking'] = gloggRanking
+  }
   return changes
 }
 

@@ -190,6 +190,8 @@ export type GloggOfEvening = {
 export type EventResults = {
   leaderboard?: Record<string, LeaderboardEntry>
   gloggOfEvening?: Partial<Record<GuestClass, GloggOfEvening>>
+  /** Hela glögglistan: klass → gId → snitt. Skrivs med Kvällens glögg. */
+  gloggRanking?: Partial<Record<GuestClass, Record<string, number>>>
   /** Röd tråd per gäst, skrivs i steget `thread` (#171). */
   thread?: Record<string, ThreadResult>
 }

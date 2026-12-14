@@ -4,6 +4,7 @@ import type { EventConfig, EventResults, EventReveal, Guess, GuestClass, Leaderb
 import { Garland } from '../ui'
 import { BackButton } from './BackButton'
 import { cleanMap, guessScore } from './Guess'
+import { rankGloggs } from '../scoring'
 
 const TOP = 4
 const CLASSES: readonly GuestClass[] = ['vanlig', 'alkfri']
@@ -65,7 +66,7 @@ export function Leaderboard({ eventId, uid, guestClass, config, step, final, onB
         <div className="candy" aria-hidden="true" />
       </div>
 
-      {done && (results.gloggOfEvening || guessed) && (
+      {done && (results.gloggOfEvening || results.gloggRanking || guessed) && (
         <section className="card leaderboard__section" aria-label="Glöggprovning">
           <h2>Glöggprovning</h2>
           {results.gloggOfEvening && (
@@ -107,6 +108,31 @@ export function Leaderboard({ eventId, uid, guestClass, config, step, final, onB
                   )
                 })}
               </ul>
+            </div>
+          )}
+          {results.gloggRanking && (
+            <div className="leaderboard__part">
+              <span className="eyebrow">Alla glögger</span>
+              {CLASSES.map((c) => {
+                const ranked = rankGloggs(results.gloggRanking?.[c])
+                if (ranked.length === 0) return null
+                return (
+                  <section key={c} className="leaderboard__ranking" aria-label={`Alla glögger ${CLASS_LABEL[c].toLowerCase()}`}>
+                    <span className="leaderboard__class">{CLASS_LABEL[c]}</span>
+                    <ol className="leaderboard__ranking-list">
+                      {ranked.map((g, i) => (
+                        <li key={g.gId} className={`leaderboard__ranking-row${i === 0 ? ' leaderboard__ranking-row--first' : ''}`}>
+                          <span className="leaderboard__ranking-place">{i + 1}</span>
+                          <span className="leaderboard__ranking-name">{config?.gloggs?.[g.gId]?.name ?? 'Okänd glögg'}</span>
+                          <span className="leaderboard__ranking-avg">
+                            {g.avg.toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                  </section>
+                )
+              })}
             </div>
           )}
           {guessed && revealedNumbers && (
