@@ -121,6 +121,7 @@ function NewEventCard({ events, onCreated }: NewEventProps) {
   const [idTouched, setIdTouched] = useState(false)
   const [joinCode, setJoinCode] = useState('')
   const [copyFrom, setCopyFrom] = useState('')
+  const [tasting, setTasting] = useState(true)
   const [problems, setProblems] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
 
@@ -132,7 +133,7 @@ function NewEventCard({ events, onCreated }: NewEventProps) {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
-    const input = { eventId: eventId.trim(), name, joinCode }
+    const input = { eventId: eventId.trim(), name, joinCode, tasting }
     let found = newEventProblems(input, false)
     if (found.length > 0) {
       setProblems(found)
@@ -179,6 +180,16 @@ function NewEventCard({ events, onCreated }: NewEventProps) {
         <label htmlFor={ids.code}>Kod i QR-länken</label>
         <input id={ids.code} className="input" value={joinCode} autoCapitalize="off" spellCheck={false} onChange={(e) => setJoinCode(e.target.value)} />
 
+        <label className="events__tasting">
+          <input type="checkbox" checked={tasting} onChange={(e) => setTasting(e.target.checked)} />
+          Glöggprovning
+        </label>
+        <p className="prepare__hint">
+          {tasting
+            ? 'Gästerna rankar glögg och gissar glöggen, och Kvällens glögg koras.'
+            : 'Bara musikquiz. Ingen glöggprovning, gissning eller Kvällens glögg.'}
+        </p>
+
         <label htmlFor={ids.copy}>Kopiera från</label>
         <select id={ids.copy} className="input" value={copyFrom} onChange={(e) => setCopyFrom(e.target.value)}>
           <option value="">Ingen – börja tomt</option>
@@ -191,7 +202,9 @@ function NewEventCard({ events, onCreated }: NewEventProps) {
         <p className="prepare__hint">
           {copyFrom
             ? 'Glögger, kriterier, låtar, frågor, bilder, glöggordning och facit kopieras. Gäster, betyg, svar och resultat följer inte med.'
-            : 'Kvällen börjar tom. Lägg in glögger och quiz under Förbered kvällen.'}
+            : tasting
+              ? 'Kvällen börjar tom. Lägg in glögger och quiz under Förbered kvällen.'
+              : 'Kvällen börjar tom. Lägg in quizet under Förbered kvällen.'}
         </p>
 
         {problems.length > 0 && (

@@ -163,6 +163,12 @@
   align-items: start;
 }
 
+/* Bara musikquiz: en kolumn, inte bredare än ett läsbart kort. */
+.control__columns--single {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 720px;
+}
+
 @media (max-width: 1100px) {
   .control__columns {
     grid-template-columns: minmax(0, 1fr);

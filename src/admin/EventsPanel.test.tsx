@@ -65,7 +65,7 @@ describe('Kvällar', () => {
     fireEvent.change(screen.getByLabelText('Kod i QR-länken'), { target: { value: 'tomte' } })
     fireEvent.click(screen.getByRole('button', { name: 'Skapa kvällen' }))
     await waitFor(() => expect(onChoose).toHaveBeenCalledWith('gloggmingel-2027'))
-    expect(mocked.createEvent).toHaveBeenCalledWith({ eventId: 'gloggmingel-2027', name: 'Glöggmingel 2027', joinCode: 'tomte' }, null)
+    expect(mocked.createEvent).toHaveBeenCalledWith({ eventId: 'gloggmingel-2027', name: 'Glöggmingel 2027', joinCode: 'tomte', tasting: true }, null)
   })
 
   it('kopierar från en annan kväll när admin väljer det', async () => {
@@ -76,7 +76,20 @@ describe('Kvällar', () => {
     fireEvent.change(screen.getByLabelText('Kopiera från'), { target: { value: 'glogg2026' } })
     expect(screen.getByText(/Gäster, betyg, svar och resultat följer inte med/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Skapa kvällen' }))
-    await waitFor(() => expect(mocked.createEvent).toHaveBeenCalledWith({ eventId: 'test', name: 'Test', joinCode: 'kod' }, 'glogg2026'))
+    await waitFor(() => expect(mocked.createEvent).toHaveBeenCalledWith({ eventId: 'test', name: 'Test', joinCode: 'kod', tasting: true }, 'glogg2026'))
+  })
+
+  it('skapar en kväll utan glöggprovning när rutan är urkryssad', async () => {
+    renderPanel()
+    fireEvent.change(screen.getByLabelText('Namn'), { target: { value: 'Quizkväll' } })
+    fireEvent.change(screen.getByLabelText('Kod i QR-länken'), { target: { value: 'kod' } })
+    expect(screen.getByLabelText('Glöggprovning')).toBeChecked()
+    fireEvent.click(screen.getByLabelText('Glöggprovning'))
+    expect(screen.getByText(/Bara musikquiz/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Skapa kvällen' }))
+    await waitFor(() =>
+      expect(mocked.createEvent).toHaveBeenCalledWith({ eventId: 'quizkvall', name: 'Quizkväll', joinCode: 'kod', tasting: false }, null),
+    )
   })
 
   it('säger till när id:t redan finns eller något saknas', async () => {
@@ -138,6 +151,19 @@ describe('events.ts', () => {
     expect(changes['events/ny/secret']).toEqual({ joinCode: 'ny-kod', numbers: { vanlig: { '1': 'g1' } }, correct: { q1: 'A' } })
     expect(changes['events/ny/assets']).toEqual({ i1: 'data:image/webp;base64,AAA' })
     expect(Object.keys(changes).some((k) => /guests|ratings|answers|results|live/.test(k))).toBe(false)
+  })
+
+  it('createChanges utan glöggprovning: config/tasting = false, även när källan hade provning', () => {
+    expect(createChanges({ eventId: 'test', name: 'Test', joinCode: 'kod', tasting: false }, null, 5)['events/test/config']).toEqual({
+      name: 'Test',
+      joinOpen: false,
+      tasting: false,
+    })
+    const source = { config: { name: 'Gammal', joinOpen: false, tasting: false } as EventConfig, assets: null, numbers: null, correct: null }
+    expect(createChanges({ eventId: 'ny', name: 'Ny', joinCode: 'kod', tasting: true }, source, 5)['events/ny/config']).toEqual({
+      name: 'Ny',
+      joinOpen: false,
+    })
   })
 
   it('sortedEvents', () => {

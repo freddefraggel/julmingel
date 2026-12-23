@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
-import { getEventName, joinEvent, signInGuest, type JoinResult } from '../data'
+import { getEventName, getEventTasting, joinEvent, signInGuest, type JoinResult } from '../data'
 import type { Guest, GuestClass } from '../types'
 import { Button, Garland, Snow } from '../ui'
 
@@ -34,12 +34,17 @@ export function Register({ eventId, joinCode, onJoined }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [eventName, setEventName] = useState<string | null>(null)
+  // Utan glöggprovning frågas inte efter klass; gästen räknas som Vanlig.
+  const [tasting, setTasting] = useState(true)
 
   // Vilken kväll gästen går med i. Kvällens namn är inte hemligt.
   useEffect(() => {
     let active = true
     getEventName(eventId).then((name) => {
       if (active) setEventName(name)
+    })
+    getEventTasting(eventId).then((on) => {
+      if (active) setTasting(on)
     })
     return () => {
       active = false
@@ -62,7 +67,7 @@ export function Register({ eventId, joinCode, onJoined }: Props) {
     setError(null)
     try {
       const user = await signInGuest()
-      const result = await joinEvent(eventId, user.uid, { name: trimmed, class: guestClass, joinCode })
+      const result = await joinEvent(eventId, user.uid, { name: trimmed, class: tasting ? guestClass : 'vanlig', joinCode })
       if (result.ok) {
         onJoined(result.guest, user.uid)
         return
@@ -104,6 +109,7 @@ export function Register({ eventId, joinCode, onJoined }: Props) {
             disabled={busy}
           />
 
+          {tasting && (
           <fieldset className="register__classes" disabled={busy}>
             <legend>Vilken glöggprovning är du med i?</legend>
             <div className="class-options">
@@ -121,6 +127,7 @@ export function Register({ eventId, joinCode, onJoined }: Props) {
               ))}
             </div>
           </fieldset>
+          )}
 
           {error && (
             <p id={errorId} role="alert" className="form-error">

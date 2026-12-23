@@ -18,13 +18,15 @@ type Props = {
   uid: string
   guest: Guest
   onOpenLeaderboard: () => void
+  /** Kvällen hade glöggprovning; annars visas ingen länk till Kvällens glögg. */
+  tasting?: boolean
 }
 
 /**
  * 8. Hem efter kvällen – med pokal. Placeringen läses från
  * results/leaderboard/{uid} och ligger kvar så länge eventet finns.
  */
-export function HomeAfter({ eventId, uid, guest, onOpenLeaderboard }: Props) {
+export function HomeAfter({ eventId, uid, guest, onOpenLeaderboard, tasting = true }: Props) {
   const [results, setResults] = useState<EventResults | null>(null)
   useEffect(() => subscribeResults(eventId, setResults), [eventId])
 
@@ -80,6 +82,7 @@ export function HomeAfter({ eventId, uid, guest, onOpenLeaderboard }: Props) {
           </svg>
           <span>Quizets topplista</span>
         </button>
+        {tasting && (
         <button type="button" className="home-after__link" onClick={onOpenLeaderboard}>
           <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M6 8h10v6a5 5 0 0 1-10 0z" />
@@ -89,6 +92,7 @@ export function HomeAfter({ eventId, uid, guest, onOpenLeaderboard }: Props) {
           </svg>
           <span>Kvällens glögg</span>
         </button>
+        )}
       </div>
     </main>
   )

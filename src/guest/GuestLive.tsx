@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { subscribeAssets, subscribeConfig, subscribeLive, subscribeNotes, subscribeOwnGuess, subscribeOwnGuest, subscribeOwnRatings } from '../data'
 import type { EventConfig, Guess as GuessData, Guest, GuestNotes, GuestRatings, LiveState } from '../types'
+import { hasTasting } from '../live'
 import { useWakeLock } from '../ui'
 import { GuestAssets } from './assets'
 import { GuestHome, type HomeTarget } from './GuestHome'
@@ -114,7 +115,13 @@ export function GuestLive({ eventId, uid, guest: initialGuest }: Props) {
             onBack={() => setView('home')}
           />
         ) : (
-          <HomeAfter eventId={eventId} uid={uid} guest={guest} onOpenLeaderboard={() => setView('topplista')} />
+          <HomeAfter
+            eventId={eventId}
+            uid={uid}
+            guest={guest}
+            tasting={hasTasting(config)}
+            onOpenLeaderboard={() => setView('topplista')}
+          />
         )
       ) : step === 'reveal' ? (
         <Leaderboard

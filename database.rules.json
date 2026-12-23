@@ -31,6 +31,10 @@
           "name": {
             ".read": "auth != null"
           },
+          "tasting": {
+            ".read": "auth != null",
+            ".validate": "newData.isBoolean()"
+          },
           "songs": {
             ".read": "root.child('bridges/' + auth.uid).exists()"
           },

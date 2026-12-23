@@ -11,7 +11,7 @@ import {
   subscribeLive,
   subscribeThreadReveal,
 } from '../data'
-import { stageIndex, STAGES, wrapupSteps } from '../live'
+import { hasTasting, stageIndex, STAGES, wrapupSteps } from '../live'
 import type { EventConfig, Guest, GuestClass, LiveState, Stage, ThreadReveal } from '../types'
 import { Button, Card, Chip, useWakeLock } from '../ui'
 import { SignOutButton } from './AdminGate'
@@ -85,6 +85,8 @@ export function ControlPanel({ eventId, eventName, onChangeEvent }: Props) {
 
   const guestCount = guests ? Object.keys(guests).length : null
   const joinOpen = config?.joinOpen === true
+  // Utan glöggprovning körs bara musikquizet.
+  const tasting = hasTasting(config)
   const loaded = live !== undefined
   const stage = live?.stage
   const at = stageIndex(stage)
@@ -189,10 +191,12 @@ export function ControlPanel({ eventId, eventName, onChangeEvent }: Props) {
       ) : stage === 'evening' && live ? (
         <>
           {threadEvent && <ThreadGrading eventId={eventId} live={live} guests={guests} revealed={threadRevealed} disabled={busy} save={save} />}
-          <div className="control__columns">
-            <section className="card control__column" aria-label="Glöggprovning">
-              <TastingPanel eventId={eventId} config={config} live={live} guests={guests} disabled={busy} save={save} />
-            </section>
+          <div className={`control__columns${tasting ? '' : ' control__columns--single'}`}>
+            {tasting && (
+              <section className="card control__column" aria-label="Glöggprovning">
+                <TastingPanel eventId={eventId} config={config} live={live} guests={guests} disabled={busy} save={save} />
+              </section>
+            )}
             <section className="card control__column" aria-label="Musikquiz">
               <h2 className="control__column-title">Musikquiz</h2>
               <QuizPanel eventId={eventId} config={config} live={live} guests={guests} disabled={busy} save={save} />
@@ -256,7 +260,7 @@ export function ControlPanel({ eventId, eventName, onChangeEvent }: Props) {
             <h2 className="control__phase">Välkommen in</h2>
             <p className="muted">
               Gästerna går med via QR-koden och ser en startsida. Tryck på <strong>Kvällen pågår</strong> när ni börjar
-              – då kan du servera glögg och spela quizet, i vilken ordning du vill.
+              {tasting ? ' – då kan du servera glögg och spela quizet, i vilken ordning du vill.' : ' – då kan du spela quizet.'}
             </p>
             {joinCard}
             <Button size="large" block disabled={busy} onClick={() => changeStage('evening')}>

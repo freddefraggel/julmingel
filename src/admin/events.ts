@@ -12,7 +12,8 @@ export type EventSource = {
   correct: EventSecret['correct'] | null
 }
 
-export type NewEvent = { eventId: string; name: string; joinCode: string }
+/** `tasting: false` = bara musikquiz. Saknas = med glöggprovning. */
+export type NewEvent = { eventId: string; name: string; joinCode: string; tasting?: boolean }
 
 /** Id:t i adressen: små bokstäver, siffror och bindestreck, 2–40 tecken. */
 export function idProblem(eventId: string): string | null {
@@ -57,6 +58,9 @@ export function createChanges(input: NewEvent, source: EventSource | null, now: 
   const id = input.eventId
   const name = input.name.trim()
   const config: EventConfig = { ...(source?.config ?? {}), name, joinOpen: false } as EventConfig
+  // Valet gäller den nya kvällen, inte kvällen som kopieras.
+  delete config.tasting
+  if (input.tasting === false) config.tasting = false
   const secret: EventSecret = { joinCode: input.joinCode.trim() }
   if (source?.numbers) secret.numbers = source.numbers
   if (source?.correct) secret.correct = source.correct

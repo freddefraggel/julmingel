@@ -244,3 +244,23 @@ describe('Röd tråd hör till musikquizet', () => {
     expect(screen.getByText(/3 av 4 frågor klara/)).toBeInTheDocument()
   })
 })
+
+describe('Hem utan glöggprovning', () => {
+  const quizOnly: EventConfig = { ...withQuiz, gloggs: undefined, tasting: false }
+
+  it('innan start: bara musikquiz och avslöjande', () => {
+    home({ stage: 'lobby' }, {}, vi.fn(), quizOnly)
+    const tonight = screen.getByRole('region', { name: 'Ikväll' })
+    expect(within(tonight).getAllByRole('listitem').map((li) => li.querySelector('strong')!.textContent)).toEqual([
+      'Musikquiz',
+      'Avslöjande',
+    ])
+  })
+
+  it('under kvällen: inget glöggkort, musikquizet som eget kort', () => {
+    home({ stage: 'evening', quiz: { state: 'closed', songId: 's1', qId: 'q1' } }, {}, vi.fn(), quizOnly)
+    expect(screen.queryByRole('region', { name: 'Glöggprovning' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Se kvällens glögger')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Musikquiz' })).getByText(/1 av 4 frågor klara/)).toBeInTheDocument()
+  })
+})

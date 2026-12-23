@@ -14,6 +14,7 @@ vi.mock('../data', () => ({
   signInGuest: vi.fn(),
   joinEvent: vi.fn(),
   getEventName: vi.fn(),
+  getEventTasting: vi.fn(),
   subscribeLive: vi.fn(),
   subscribeConfig: vi.fn(),
   subscribeOwnGuest: vi.fn(),
@@ -49,6 +50,7 @@ beforeEach(() => {
   localStorage.clear()
   mocked.signInGuest.mockResolvedValue({ uid: 'u1', isAnonymous: true })
   mocked.getEventName.mockResolvedValue(null)
+  mocked.getEventTasting.mockResolvedValue(true)
   // Hem prenumererar på live/, config/ och gästens egna noder; här svarar de aldrig.
   for (const subscribe of [
     mocked.subscribeLive,

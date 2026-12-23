@@ -69,3 +69,18 @@
 .events__open .input {
   flex: 1 1 200px;
 }
+
+.events__tasting {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.events__tasting input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--color-red);
+}

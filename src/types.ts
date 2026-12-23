@@ -73,6 +73,8 @@ export type EventConfig = {
   player?: PlayerConfig
   /** Röd tråd, valfri. Saknas = ingen tråd (#171). */
   thread?: ThreadConfig
+  /** Glöggprovningen. `false` = bara musikquiz; saknas = provning som förut. */
+  tasting?: boolean
 }
 
 // ── secret/: bara admin ─────────────────────────────────────────────────────

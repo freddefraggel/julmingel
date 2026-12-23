@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { hasTasting } from '../live'
 import { hasThread } from '../thread'
 import type { EventConfig, Guest, GuestRatings, LiveState } from '../types'
 import { Garland, Snow } from '../ui'
@@ -25,6 +26,12 @@ const TONIGHT = [
   { title: 'Avslöjande', text: 'Kvällens bästa glögg koras, och vinnaren av musikquizet koras.' },
 ] as const
 
+/** Kvällen utan glöggprovning: bara musikquiz och avslöjande. */
+const TONIGHT_QUIZ_ONLY = [
+  TONIGHT[1],
+  { title: 'Avslöjande', text: 'Vinnaren av musikquizet koras.' },
+] as const
+
 /**
  * Hur många quizfrågor som är klara, utifrån `live/quiz`: en stängd fråga är
  * klar, en som spelar, visas eller väntar är nästa.
@@ -42,6 +49,7 @@ export function quizDone(config: EventConfig | null, quiz: LiveState['quiz']): n
  */
 export function GuestHome({ guest, live, config, ratings, onOpen, thread }: Props) {
   const withThread = !!thread && hasThread(config)
+  const tastingOn = hasTasting(config)
   const stage = live?.stage ?? 'lobby'
 
   if (stage === 'lobby') {
@@ -54,7 +62,7 @@ export function GuestHome({ guest, live, config, ratings, onOpen, thread }: Prop
         <section className="home-tonight" aria-label="Ikväll">
           <span className="eyebrow">Ikväll</span>
           <ol className="home-tonight__steps">
-            {TONIGHT.map((step, i) => (
+            {(tastingOn ? TONIGHT : TONIGHT_QUIZ_ONLY).map((step, i) => (
               <li key={step.title} className="home-tonight__step">
                 <span className="home-tonight__number">{i + 1}</span>
                 <span className="home-tonight__text">
@@ -88,12 +96,13 @@ export function GuestHome({ guest, live, config, ratings, onOpen, thread }: Prop
         <h1>Hej {guest.name}!</h1>
       </header>
 
-      {guessing && (
+      {guessing && tastingOn && (
         <Card title="Gissa glöggen" accent onOpen={onOpen && (() => onOpen('gissa'))} action="Gissa nu">
           <span className="home-card__sub">Vilket nummer är vilken glögg?</span>
         </Card>
       )}
 
+      {tastingOn && (
       <section className="card home-card" aria-label="Glöggprovning">
         <span className="home-card__title">Glöggprovning</span>
         {tasting?.open ? (
@@ -123,9 +132,11 @@ export function GuestHome({ guest, live, config, ratings, onOpen, thread }: Prop
           </button>
         )}
       </section>
+      )}
 
-      {stage === 'evening' && withThread ? (
+      {stage === 'evening' && (withThread || !tastingOn) ? (
         // Med Röd tråd blir musikquizet ett kort, och tråden en del av det.
+        // Utan glöggprovning är quizet kvällens enda kort.
         <section className="card home-card" aria-label="Musikquiz">
           <span className="home-card__title">Musikquiz</span>
           {questions > 0 && (
@@ -133,7 +144,7 @@ export function GuestHome({ guest, live, config, ratings, onOpen, thread }: Prop
               {done >= questions ? 'Alla frågor klara' : `${done} av ${questions} frågor klara · nästa kan komma när som helst`}
             </span>
           )}
-          {thread}
+          {withThread && thread}
         </section>
       ) : stage === 'evening' && questions > 0 && (
         <p className="home-quiz">
