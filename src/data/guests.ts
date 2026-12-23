@@ -75,3 +75,18 @@ export async function getEventName(eventId: string): Promise<string | null> {
     return null
   }
 }
+
+/**
+ * Om kvällen har glöggprovning, före registreringen (`config/tasting`, som alla
+ * inloggade får läsa). Bara `false` stänger av den; saknas den eller går den
+ * inte att läsa blir det provning som förut.
+ */
+export async function getEventTasting(eventId: string): Promise<boolean> {
+  try {
+    await signInGuest()
+    const snapshot = await get(ref(firebase().db, eventPath(eventId, 'config', 'tasting')))
+    return snapshot.val() !== false
+  } catch {
+    return true
+  }
+}

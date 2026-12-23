@@ -14,6 +14,7 @@ import {
   touchEventIndex,
 } from '../data'
 import { songCues } from '../player'
+import { hasTasting } from '../live'
 import { hasThread } from '../thread'
 import type { Choice, GuestClass, PlayerConfig, Stage, ThreadConfig, ThreadSecret } from '../types'
 import { Button, Card, Tabs } from '../ui'
@@ -280,16 +281,25 @@ function Prepare({ eventId }: { eventId: string }) {
       <div className="prepare__grid">
         <div className="prepare__column">
           <EventCard draft={draft} onEdit={edit} />
-          <GloggCard
-            eventId={eventId}
-            draft={draft}
-            assets={assets}
-            tastingStarted={stage !== null && stage !== 'lobby'}
-            onEdit={edit}
-            onImage={changeImage}
-            newId={() => newConfigId(eventId, 'gloggs')}
-          />
-          <CriteriaCard draft={draft} onEdit={edit} newId={() => newConfigId(eventId, 'criteria')} />
+          {hasTasting(saved.config) ? (
+            <>
+              <GloggCard
+                eventId={eventId}
+                draft={draft}
+                assets={assets}
+                tastingStarted={stage !== null && stage !== 'lobby'}
+                onEdit={edit}
+                onImage={changeImage}
+                newId={() => newConfigId(eventId, 'gloggs')}
+              />
+              <CriteriaCard draft={draft} onEdit={edit} newId={() => newConfigId(eventId, 'criteria')} />
+            </>
+          ) : (
+            <Card className="prepare__card">
+              <h2>Glöggprovning</h2>
+              <p className="muted">Kvällen är bara musikquiz, så det finns inga glögger eller kriterier att förbereda.</p>
+            </Card>
+          )}
           <ResetCard eventId={eventId} />
         </div>
         <div className="prepare__column">

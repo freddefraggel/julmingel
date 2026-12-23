@@ -96,6 +96,14 @@ describe('registrering', () => {
     await assertFails(get(ref(db(), `${E}/config/name`)))
   })
 
+  it('inloggad användare får läsa om kvällen har glöggprovning; admin skriver bara true eller false', async () => {
+    await assertSucceeds(get(ref(db('bertil'), `${E}/config/tasting`)))
+    await assertFails(get(ref(db(), `${E}/config/tasting`)))
+    await assertSucceeds(set(ref(db('admin'), `${E}/config/tasting`), false))
+    await assertFails(set(ref(db('admin'), `${E}/config/tasting`), 'nej'))
+    await assertFails(set(ref(db('anna'), `${E}/config/tasting`), true))
+  })
+
   it('inloggad användare får läsa om registreringen är öppen, men inte resten av config', async () => {
     await assertSucceeds(get(ref(db('bertil'), `${E}/config/joinOpen`)))
     await assertFails(get(ref(db('bertil'), `${E}/config`)))

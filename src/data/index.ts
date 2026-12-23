@@ -17,7 +17,7 @@ export {
   subscribeOwnAnswer,
   subscribeReveal,
 } from './quiz'
-export { getEventName, getOwnGuest, isJoinOpen, joinEvent, type JoinRequest, type JoinResult } from './guests'
+export { getEventName, getEventTasting, getOwnGuest, isJoinOpen, joinEvent, type JoinRequest, type JoinResult } from './guests'
 export {
   changeGuestClass,
   openAdminEvent,

@@ -3,6 +3,7 @@ import { loadResultsInput, writeResults, type ResultsInput } from '../data'
 import { gloggAverages, gloggOfEvening, score, threadScoreInput } from '../scoring'
 import type { EventConfig, Guest, LiveState } from '../types'
 import { Button } from '../ui'
+import { hasTasting } from '../live'
 import { CLASS_LABEL, CLASSES } from './preparation'
 import { startChanges, stepChanges, stepLabel, TOP, type RevealStep } from './reveal'
 import './reveal.css'
@@ -46,8 +47,10 @@ export function RevealPanel({ eventId, config, live, guests, disabled, save }: P
   // Röd tråd räknas med först när tråden är rättad (#179); utan tråd blir listan som förut.
   const thread = live?.thread?.state === 'graded' ? threadScoreInput(config, input.threadAnswers, input.threadGrades) : undefined
   const rows = score(input.answers, input.correct, input.quizTimes, guests, thread)
-  const glogg = gloggOfEvening(input.ratings, guests, config?.criteria, input.numbers)
-  const ranking = gloggAverages(input.ratings, guests, config?.criteria, input.numbers)
+  // Utan glöggprovning koras ingen Kvällens glögg.
+  const tasting = hasTasting(config)
+  const glogg = tasting ? gloggOfEvening(input.ratings, guests, config?.criteria, input.numbers) : {}
+  const ranking = tasting ? gloggAverages(input.ratings, guests, config?.criteria, input.numbers) : undefined
   const step = (live?.wrapup?.revealStep ?? null) as RevealStep | null
   const top = rows.slice(0, TOP)
   const rest = rows.slice(TOP)
@@ -110,7 +113,7 @@ export function RevealPanel({ eventId, config, live, guests, disabled, save }: P
             </ol>
           )}
 
-          {step === TOP && (
+          {step === TOP && tasting && (
             <div className="reveal-glogg">
               <span className="eyebrow">Kvällens glögg</span>
               {CLASSES.map((c) => {
@@ -133,7 +136,7 @@ export function RevealPanel({ eventId, config, live, guests, disabled, save }: P
           {nextLabel}
         </Button>
       ) : (
-        <p className="quiz-panel__done">Hela topplistan och Kvällens glögg är avslöjade. Grattis till vinnaren!</p>
+        <p className="quiz-panel__done">{tasting ? 'Hela topplistan och Kvällens glögg är avslöjade.' : 'Hela topplistan är avslöjad.'} Grattis till vinnaren!</p>
       )}
     </div>
   )

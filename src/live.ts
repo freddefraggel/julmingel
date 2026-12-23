@@ -18,13 +18,25 @@ export const WRAPUP_STEPS: readonly { step: WrapupStep | 'done'; label: string }
 ]
 
 /**
+ * Om kvällen har glöggprovning. Bara `config/tasting === false` stänger av den,
+ * så kvällar från före inställningen har provning som förut.
+ */
+export function hasTasting(config: Pick<EventConfig, 'tasting'> | null | undefined): boolean {
+  return config?.tasting !== false
+}
+
+/**
  * Stegen för kvällen (#180): med Röd tråd kommer steget `thread` mellan
  * gissningen och avslöjandet. Utan tråd är det WRAPUP_STEPS som förut.
+ * Utan glöggprovning finns inget Gissa glöggen.
  */
-export function wrapupSteps(config: Pick<EventConfig, 'songs' | 'thread'> | null | undefined): readonly { step: WrapupStep | 'done'; label: string }[] {
-  if (!hasThread(config)) return WRAPUP_STEPS
-  const at = WRAPUP_STEPS.findIndex((s) => s.step === 'reveal')
-  return [...WRAPUP_STEPS.slice(0, at), { step: 'thread', label: 'Röd tråd' }, ...WRAPUP_STEPS.slice(at)]
+export function wrapupSteps(
+  config: Pick<EventConfig, 'songs' | 'thread' | 'tasting'> | null | undefined,
+): readonly { step: WrapupStep | 'done'; label: string }[] {
+  const base = hasTasting(config) ? WRAPUP_STEPS : WRAPUP_STEPS.filter((s) => s.step !== 'guess')
+  if (!hasThread(config)) return base
+  const at = base.findIndex((s) => s.step === 'reveal')
+  return [...base.slice(0, at), { step: 'thread', label: 'Röd tråd' }, ...base.slice(at)]
 }
 
 /** Platsen i ordningen: innan start 0, kvällen 1, avslutningen och klart 2. undefined utan live/. */
