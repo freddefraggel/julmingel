@@ -20,6 +20,7 @@ import { Button, countryName, Flag, ThreadBadge } from '../ui'
 import {
   answerStats,
   CHOICES,
+  mapAnswerStats,
   nextSong,
   positionLabel,
   quizControl,
@@ -29,6 +30,8 @@ import {
   yearAnswerStats,
 } from './quiz'
 import { YearAnswers } from './YearAnswers'
+import { isLatLng } from '../map'
+import { MapAnswers } from './MapAnswers'
 import { SongDrawer } from './SongDrawer'
 import { ThreadQuestionPanel } from './ThreadQuestionPanel'
 import { threadQuestionStep } from './threadQuestion'
@@ -251,7 +254,13 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
               )}
             </div>
             <h3 className="quiz-panel__question">{current.question.text}</h3>
-            {shownQuestion && current.question.answerType === 'year' ? (
+            {shownQuestion && current.question.answerType === 'map' ? (
+              <MapAnswers
+                question={current.question}
+                stats={mapAnswerStats(answers, guests, showCorrect ? right : undefined)}
+                correct={showCorrect && isLatLng(right) ? right : undefined}
+              />
+            ) : shownQuestion && current.question.answerType === 'year' ? (
               <YearAnswers
                 range={current.question.options}
                 stats={yearAnswerStats(answers, guests, current.question.options, right)}
@@ -293,7 +302,7 @@ export function QuizPanel({ eventId, config, live, guests, disabled, save }: Pro
         <Playback current={current} state={state} playback={playback} player={live?.player} onReplay={replay} />
 
         <div className="quiz-panel__actions">
-          {shownQuestion && isChoiceQuestion(current?.question) && (
+          {shownQuestion && (isChoiceQuestion(current?.question) || current?.question.answerType === 'map') && (
             <Button variant="secondary" size="large" onClick={() => setShowCorrect((v) => !v)} aria-pressed={showCorrect}>
               {showCorrect ? 'Dölj rätt svar' : 'Visa rätt svar'}
             </Button>

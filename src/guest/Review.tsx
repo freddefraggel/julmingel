@@ -6,6 +6,8 @@ import { countryName, Flag, Garland, Stars } from '../ui'
 import { useAsset } from './assets'
 import './flags.css'
 import { questionPosition } from './Quiz'
+import { distanceKm, formatKm, isLatLng } from '../map'
+import { ReviewMap } from './ReviewMap'
 import { ReviewYear } from './ReviewYear'
 import { ThreadIcon } from './ThreadIcon'
 import { threadPosition } from '../thread'
@@ -78,6 +80,9 @@ export function verdictText(answer: Answer | null, right: AnswerValue): string {
     const off = Math.abs(answer.choice - right)
     return `${off} år ifrån – +${points} poäng.`
   }
+  if (points > 0 && isLatLng(right) && isLatLng(answer.choice)) {
+    return `${formatKm(distanceKm(answer.choice, right))} ifrån – +${points} poäng.`
+  }
   return 'Nära! Ingen poäng på den här.'
 }
 
@@ -124,7 +129,9 @@ export function Review({ eventId, uid, config, live }: Props) {
             <strong className="review__song-title">{songTitle(config, position.question.songId, position.songNumber)}</strong>
           </div>
           <h1 className="quiz-question">{position.question.text}</h1>
-          {position.question.answerType === 'year' && typeof right === 'number' ? (
+          {position.question.answerType === 'map' && isLatLng(right) ? (
+            <ReviewMap question={position.question} answer={answers[qId]} right={right} stars={earnedStars(answers[qId], right, reveal.times?.[qId])} />
+          ) : position.question.answerType === 'year' && typeof right === 'number' ? (
             <ReviewYear question={position.question} answer={answers[qId]} right={right} stars={earnedStars(answers[qId], right, reveal.times?.[qId])} />
           ) : (
             <>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { EventConfig, Guest } from '../types'
-import { answerStats, formatYearsOff, nextSong, positionLabel, quizControl, quizPlan, secondsLeft, yearAnswerStats } from './quiz'
+import { answerStats, formatYearsOff, mapAnswerStats, nextSong, positionLabel, quizControl, quizPlan, secondsLeft, yearAnswerStats } from './quiz'
 
 const TRACK = 'spotify:track:2FRnf9qhLbvw8fu4IBXx78'
 const options = { A: 'a', B: 'b', C: 'c', D: 'd' }
@@ -179,5 +179,41 @@ describe('quizControl: Spela vidare (#167)', () => {
     const other = quizControl(plan, { state: 'idle', qId: first.qId }, null, 'en-annan-låt')
     expect(other.primary.kind).toBe('play')
     expect(quizControl(plan, { state: 'idle', qId: first.qId }, null).primary.kind).toBe('play')
+  })
+})
+
+describe('mapAnswerStats', () => {
+  const person = (name: string): Guest => ({ name, class: 'vanlig', joinCode: 'k', joinedAt: 0 })
+  const guests: Record<string, Guest> = { u1: person('Anna'), u2: person('Bo'), u3: person('Cia') }
+  const SAAS_FEE = { lat: 46.1081, lng: 7.9283 }
+  const answers = {
+    u1: { choice: { lat: 51.5074, lng: -0.1278 }, at: 1 }, // London, ungefär 870 km
+    u2: { choice: { lat: 46.948, lng: 7.4474 }, at: 1 }, // Bern, ungefär 100 km
+    u3: { choice: 'A' as const, at: 1 },
+    borta: { choice: SAAS_FEE, at: 1 },
+  }
+
+  it('listar svaren närmast först med avstånd och poäng', () => {
+    const stats = mapAnswerStats(answers, guests, { ...SAAS_FEE, region: 'europe' })
+    expect(stats.rows.map((r) => [r.name, r.points])).toEqual([
+      ['Bo', 3],
+      ['Anna', 0],
+    ])
+    expect(stats.answered).toBe(2)
+    expect(stats.scoring).toBe(1)
+    expect(stats.averageKm).toBeGreaterThan(400)
+  })
+
+  it('utan facit: nålarna i namnordning, inga avstånd', () => {
+    const stats = mapAnswerStats(answers, guests, undefined)
+    expect(stats.rows.map((r) => [r.name, r.km])).toEqual([
+      ['Anna', null],
+      ['Bo', null],
+    ])
+    expect(stats.averageKm).toBeNull()
+  })
+
+  it('räknar kartsvar som svarade i answerStats', () => {
+    expect(answerStats(answers, guests)).toMatchObject({ answered: 3, waiting: [] })
   })
 })

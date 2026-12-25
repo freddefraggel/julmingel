@@ -570,6 +570,48 @@ describe('fullständiga regler', () => {
     })
   })
 
+  describe('kartfrågor', () => {
+    const answer = (qId: string, choice: unknown) =>
+      set(ref(db('anna'), `${E}/answers/${qId}/anna`), { choice, at: serverTimestamp() })
+    const openQuestion = (qId: string) =>
+      setLive({ stage: 'evening', quiz: { state: 'open', songId: 's1', qId, openedAt: Date.now(), durationMs: 60_000 } })
+
+    beforeEach(async () => {
+      await seed('config/questions', {
+        q1: { songId: 's1', order: 1, text: 'Vem sjunger?', answerType: 'text', options: { A: 'a', B: 'b', C: 'c', D: 'd' } },
+        q4: { songId: 's1', order: 2, text: 'Var spelades videon in?', answerType: 'map', options: { region: 'europe' } },
+      })
+    })
+
+    it('godkänner en punkt, också i kanterna', async () => {
+      await openQuestion('q4')
+      await assertSucceeds(answer('q4', { lat: 46.1081, lng: 7.9283 }))
+      await assertSucceeds(answer('q4', { lat: -90, lng: -180 }))
+      await assertSucceeds(answer('q4', { lat: 90, lng: 180 }))
+    })
+
+    it('nekar punkter utanför jorden, text och extra fält', async () => {
+      await openQuestion('q4')
+      await assertFails(answer('q4', { lat: 91, lng: 0 }))
+      await assertFails(answer('q4', { lat: 0, lng: -181 }))
+      await assertFails(answer('q4', { lat: '46', lng: 7 }))
+      await assertFails(answer('q4', { lat: 46 }))
+      await assertFails(answer('q4', { lat: 46, lng: 7, region: 'europe' }))
+    })
+
+    it('nekar en bokstav eller ett år på en kartfråga', async () => {
+      await openQuestion('q4')
+      await assertFails(answer('q4', 'A'))
+      await assertFails(answer('q4', 1984))
+    })
+
+    it('nekar en punkt på en vanlig fråga', async () => {
+      await openQuestion('q1')
+      await assertFails(answer('q1', { lat: 46, lng: 7 }))
+      await assertSucceeds(answer('q1', 'C'))
+    })
+  })
+
   describe('årtalsfrågor', () => {
     const answer = (qId: string, choice: unknown) =>
       set(ref(db('anna'), `${E}/answers/${qId}/anna`), { choice, at: serverTimestamp() })

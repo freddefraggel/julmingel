@@ -1,0 +1,34 @@
+/* Kartfrågan på gästens mobil */
+.map-answer {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.map-answer__map {
+  flex: 1;
+  min-height: 52vh;
+}
+
+.map-answer__points {
+  margin: 0;
+  font-size: 13px;
+  text-align: center;
+}
+
+.map-answer__status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+.map-answer__status--saved {
+  color: var(--color-green);
+}

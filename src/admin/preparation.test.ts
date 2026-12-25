@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { CHOICE_POINTS, YEAR_POINTS } from '../scoring'
 import {
   formatStart,
+  mapPoint,
   maxPoints,
   move,
   newQuestion,
@@ -18,6 +19,7 @@ import {
   withDefaultCriteria,
   yearRange,
   type Draft,
+  type DraftQuestion,
   type Saved,
 } from './preparation'
 
@@ -277,7 +279,56 @@ describe('låtar och frågor', () => {
       yearMin: '',
       yearMax: '',
       yearCorrect: '',
+      mapRegion: 'world',
+      mapLat: '',
+      mapLng: '',
     })
+  })
+})
+
+describe('kartfrågor', () => {
+  const mapDraft = (q: Partial<DraftQuestion>): Draft => {
+    const draft = toDraft(quizSaved, 'e1')
+    const song = draft.songs[0]!
+    return { ...draft, songs: [{ ...song, questions: [{ ...newQuestion('qm'), text: 'Var spelades videon in?', answerType: 'map', ...q }] }] }
+  }
+
+  it('sparar kartbiten i config och platsen med kartbiten bara i secret/correct', () => {
+    const payload = toPayload(mapDraft({ mapRegion: 'europe', mapLat: '46.10812', mapLng: '7,9283' }))
+    expect(payload['config/questions'].qm).toEqual({
+      songId: expect.any(String),
+      order: 1,
+      text: 'Var spelades videon in?',
+      answerType: 'map',
+      options: { region: 'europe' },
+    })
+    expect(payload['secret/correct'].qm).toEqual({ lat: 46.1081, lng: 7.9283, region: 'europe' })
+  })
+
+  it('läser tillbaka en sparad kartfråga', () => {
+    const payload = toPayload(mapDraft({ mapRegion: 'nordic', mapLat: '59.3293', mapLng: '18.0686' }))
+    const saved: Saved = {
+      ...quizSaved,
+      config: { ...quizSaved.config!, songs: payload['config/songs'], questions: payload['config/questions'] },
+      correct: payload['secret/correct'],
+    }
+    const q = toDraft(saved, 'e1').songs[0]!.questions[0]!
+    expect(q).toMatchObject({ answerType: 'map', mapRegion: 'nordic', mapLat: '59.3293', mapLng: '18.0686' })
+  })
+
+  it('kräver en giltig plats', () => {
+    expect(problems(mapDraft({ mapLat: '', mapLng: '' }))).toContain('Fråga 1: klicka på kartan där rätt plats ligger.')
+    expect(problems(mapDraft({ mapLat: '95', mapLng: '10' }))).toContain('Fråga 1: klicka på kartan där rätt plats ligger.')
+    expect(problems(mapDraft({ mapLat: '46.1', mapLng: '7.9' })).filter((p) => p.startsWith('Fråga 1'))).toEqual([])
+  })
+
+  it('räknar 3 poäng per kartfråga i maxpoängen', () => {
+    expect(maxPoints(mapDraft({}).songs)).toBe(3)
+  })
+
+  it('mapPoint tolkar komma som decimaltecken och avrundar', () => {
+    expect(mapPoint({ mapLat: ' 59,32931 ', mapLng: '18.06858' })).toEqual({ lat: 59.3293, lng: 18.0686 })
+    expect(mapPoint({ mapLat: 'norr', mapLng: '18' })).toBeNull()
   })
 })
 

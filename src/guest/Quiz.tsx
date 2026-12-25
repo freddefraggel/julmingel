@@ -7,6 +7,8 @@ import { optionOf, type Answer, type AnswerValue, type Choice, type EventConfig,
 import { countryName, CupTimer, Flag, Garland, Stars, ThreadBadge } from '../ui'
 import { useAsset } from './assets'
 import { ThreadSongs } from './ThreadSongs'
+import { isLatLng } from '../map'
+import { MapAnswer } from './MapAnswer'
 import { YearAnswer } from './YearAnswer'
 import './flags.css'
 
@@ -195,7 +197,15 @@ export function Quiz({ eventId, uid, config, live, onLeave, preview = false }: P
         <Stars count={potential} label={`${potential} av 3 snabbhetsstjärnor kvar`} />
       </div>
       <h1 className="quiz-question">{question.text}</h1>
-      {question.answerType === 'year' ? (
+      {question.answerType === 'map' ? (
+        <MapAnswer
+          key={currentQId}
+          question={question}
+          saved={isLatLng(answer?.choice) ? answer.choice : null}
+          onSave={(point) => choose(point)}
+          error={error}
+        />
+      ) : question.answerType === 'year' ? (
         <YearAnswer
           key={currentQId}
           question={question}
@@ -318,7 +328,10 @@ function TimeUp({ label, badge, config, live, qId, timing, answer, sameSongNext,
   const text =
     answer && (question?.answerType === 'text' || question?.answerType === 'flag') && typeof answer.choice === 'string'
       ? `${answer.choice} · ${question.answerType === 'flag' ? countryName(question.options[answer.choice]) : question.options[answer.choice]}`
-      : answer?.choice
+      : isLatLng(answer?.choice)
+        ? 'Din nål på kartan'
+        : (answer?.choice as string | number | undefined)
+  const scoredByDistance = question?.answerType === 'year' || question?.answerType === 'map'
 
   return (
     <QuizPage label={label} onLeave={onLeave} badge={badge}>
@@ -340,7 +353,7 @@ function TimeUp({ label, badge, config, live, qId, timing, answer, sameSongNext,
               <Stars count={stars} label={`${stars} av 3 snabbhetsstjärnor`} />
               <span className="muted">
                 {stars > 0
-                  ? `Snabbt! +${stars} ${stars === 1 ? 'stjärna' : 'stjärnor'} ${question?.answerType === 'year' ? 'om svaret ger poäng' : 'om svaret är rätt'}`
+                  ? `Snabbt! +${stars} ${stars === 1 ? 'stjärna' : 'stjärnor'} ${scoredByDistance ? 'om svaret ger poäng' : 'om svaret är rätt'}`
                   : 'Inga snabbhetsstjärnor den här gången'}
               </span>
             </div>

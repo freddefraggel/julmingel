@@ -1,0 +1,27 @@
+/* Kartfrågan på Förbered kvällen */
+.map-question {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.map-question__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.map-question__map {
+  height: 360px;
+}
+
+.map-question__fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.map-question__field {
+  flex: 1 1 160px;
+}

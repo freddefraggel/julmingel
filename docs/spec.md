@@ -2,9 +2,16 @@
 
 > **Avvikelse från originalet:** repot heter `julmingel`, så sajten ligger på `https://freddefraggel.github.io/julmingel/`. Överallt där specen nedan säger `/glogg/` gäller `/julmingel/` (Vite `base`, QR-länk, Spotify redirect-URI).
 
-**Status:** Spikad 2026-11-24, uppdaterad 2026-11-25 efter testvarvet , 2026-11-27, 2026-11-28 och 2026-12-01 · Fredrik Hedberg
+**Status:** Spikad 2026-11-24, uppdaterad 2026-11-25 efter testvarvet , 2026-11-27, 2026-11-28, 2026-12-01 och 2026-12-25 · Fredrik Hedberg
 **Levande version:** https://claude.ai/artifact/MKN29w97mrS49UYqoebuZp
 **Underlag:** [Kravspec](https://claude.ai/artifact/F2woPSBydp32gg4UvoTQor) · [Designcanvas](https://claude.ai/artifact/9RMonfT3HJ84ksjJFVr3PB) · [Design: Röd tråd](https://claude.ai/artifact/8hd7osZPHbE9bM4ZDLtV9C) · sammanfattning av designen i [design.md](design.md)
+
+## Ändrat 2026-12-25
+
+- **Kartfråga.** En ny svarstyp, `answerType: "map"`, där gästen trycker ut en plats på en världskarta. Frågan har `options: { region }`, kartbiten som visas från början (`world`, `europe`, `nordic` eller `sweden`). Rätt plats ligger som `{ lat, lng, region }` i `secret/correct/{qId}` och kopieras till `reveal/correct`. Svaret `answers/{qId}/{uid}.choice` är då `{ lat, lng }` (fyra decimaler). Se Kartfrågor.
+- **Poäng.** En kartfråga ger 3, 2 eller 1 poäng beroende på avståndet till rätt plats (storcirkelavstånd). Gränserna beror på kartbiten: världen 500 / 1 500 / 3 000 km, Europa 150 / 400 / 800 km, Norden 75 / 200 / 400 km, Sverige 25 / 75 / 150 km. Stjärnor ges som för årtal: för alla svar som ger poäng.
+- **Kartan** är Leaflet med land och gränser från `world-atlas` (Natural Earth, public domain), utan namn och utan karttjänst. Allt följer med bygget och laddas först när en kartfråga visas.
+- **Databasreglerna** godkänner `{ lat, lng }` med lat −90…90 och lng −180…180 på en kartfråga, och inga andra fält. En bokstav eller ett årtal på en kartfråga och en punkt på en vanlig fråga nekas.
 
 ## Ändrat 2026-12-01
 
@@ -102,14 +109,14 @@ Allt för en kväll ligger under `/events/{eventId}` och är uppdelat efter vem 
     criteria/{cId}: { name, order, lowIsGood }
     gloggs/{gId}: { class: "vanlig"|"alkfri", name, description, imageId }
     songs/{sId}: { order, spotifyUri, startMs, secondsPerQuestion }
-    questions/{qId}: { songId, order, text, answerType: "text"|"image"|"year",
-                       options: { A, B, C, D } }   ← text eller imageId; för "year": { min, max }
+    questions/{qId}: { songId, order, text, answerType: "text"|"image"|"year"|"map",
+                       options: { A, B, C, D } }   ← text eller imageId; för "year": { min, max }; för "map": { region }
     thread: { songIds: { sId: true },             ← Röd tråd, valfritt; saknas = ingen tråd
               durationMs, medleyMs }              ← tid för tråd-frågan, ms per låt i medleyt
   assets/{imageId}: "data:image/webp;base64,…"   ← se Bilder
   secret/                                ← bara admin
     joinCode                             ← kvällens lösenord, ligger i QR-koden
-    correct/{qId}: "A"|"B"|"C"|"D"|år   ← år som heltal för årtalsfrågor
+    correct/{qId}: "A"|"B"|"C"|"D"|år|{ lat, lng, region }   ← år som heltal för årtalsfrågor, plats för kartfrågor
     numbers/{class}/{number}: gId       ← serveringsordningen
     quizTimes/{qId}: { openedAt, durationMs }   ← skrivs med live/quiz, för stjärnorna
     leaderboard                          ← hela topplistan före avslöjandet
@@ -131,7 +138,7 @@ Allt för en kväll ligger under `/events/{eventId}` och är uppdelat efter vem 
     thread: { answer, titles, stats: { right, lockedRight } }   ← skrivs i steget "thread"
   guests/{uid}: { name, class, joinCode, joinedAt }
   ratings/{uid}/{number}/{cId}: 1–5     ← numret inom gästens klass, sparas vid varje tryck
-  answers/{qId}/{uid}: { choice, at }    ← choice: "A"–"D", eller heltal för årtal; at = ServerValue.TIMESTAMP
+  answers/{qId}/{uid}: { choice, at }    ← choice: "A"–"D", heltal för årtal eller { lat, lng } för karta; at = ServerValue.TIMESTAMP
   notes/{uid}/{number}: "fritext"       ← egen anteckning per glögg, max 500 tecken
   guesses/{uid}: { map: { number: gId }, locked }   ← fylls i under provningen, låses i gissningssteget
   threadAnswers/{uid}: { text, at, locked, playedAtLock }   ← gästens trådsvar, max 80 tecken
@@ -148,6 +155,8 @@ Allt för en kväll ligger under `/events/{eventId}` och är uppdelat efter vem 
 **Gissning under provningen.** Sist i bedömningen av en glögg finns ”Vilken glögg tror du det är?” med bild och namn för glöggerna i gästens klass, från `config/gloggs`. Ett tryck skriver `guesses/{uid}/map/{number} = gId`; ett nytt tryck byter gissning och ”Vet inte” tar bort den. Gissningen är frivillig och påverkar inte betygen. En glögg som redan är gissad på ett annat nummer visas som ”gissad på nr 3”; väljs den ändå flyttas den hit och nr 3 blir tomt, så varje glögg bara kan vara gissad på ett nummer. Vid gissningssteget i rättningen visas alla gästens gissningar ifyllda; gästen fyller i de tomma, justerar och låser.
 
 **Årtalsfrågor.** Med `answerType: "year"` svarar gästen med ett år i stället för A–D. `options` är då `{ min, max }`, tidslinjens första och sista år, och rätt år ligger som heltal i `secret/correct/{qId}`. Gästen drar på tidslinjen eller finjusterar med − och +; varje byte skrivs som `answers/{qId}/{uid}.choice` (heltal), precis som för vanliga frågor. Admin skapar frågan på *Förbered kvällen* med svarstypen *Årtal*, tidslinjens start och slut och rätt år. Gästerna ser bara tidslinjen, inte var rätt år ligger.
+
+**Kartfrågor.** Med `answerType: "map"` svarar gästen med en plats. `options` är `{ region }`, kartbiten som kartan börjar på; gästen kan zooma (två fingrar) och flytta fritt. Varje tryck flyttar nålen och skrivs som `answers/{qId}/{uid}.choice = { lat, lng }`, avrundat till fyra decimaler. Rätt plats ligger som `{ lat, lng, region }` i `secret/correct/{qId}`, så att poängen kan räknas från facit ensamt. Admin skapar frågan på *Förbered kvällen* med svarstypen *Karta*, väljer kartbit och klickar där rätt plats ligger (eller skriver in latitud och longitud). Under kvällen ser admin allas nålar, och med *Visa rätt svar* också rätt plats och poängringarna. I rättningen ser gästen sin nål, rätt plats, ringarna och avståndet; admin ser allas nålar med namn och de fem närmaste.
 
 **Gäst-id.** Varje gäst loggas in med Firebase Anonymous Auth. `uid` sparas av SDK:n i mobilens IndexedDB, så en omladdning ger samma gäst – det är sessionen kravspecen ber om. Byter gästen webbläsare blir det en ny användare; admin kan då ta bort dubbletten.
 

@@ -1,0 +1,24 @@
+/* Rättning av en kartfråga på gästens mobil. Poängraden delas med årtalsfrågan (review-year.css). */
+@import './review-year.css';
+
+.review-map {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.review-map__mine {
+  margin: 0;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.review-map__mine strong {
+  color: var(--color-text);
+}
+
+.review-map__map {
+  flex: 1;
+  min-height: 46vh;
+}

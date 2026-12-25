@@ -16,6 +16,7 @@ import type {
   ThreadGrade,
   ThreadResult,
 } from './types'
+import { distanceKm, isLatLng, MAP_POINTS, pointsForDistance, regionOf } from './map'
 import { lockBonus, threadGradeKey, threadSongIds } from './thread'
 
 /** qId → när frågan öppnades och hur länge den var öppen, från `secret/quizTimes`. */
@@ -54,6 +55,8 @@ export const YEAR_POINTS = 3
  * - A–D: 2 för rätt svar, annars 0.
  * - Årtal (facit är ett heltal): max(0, 3 − |svar − facit|), alltså 3 för
  *   exakt rätt år, 2 för ett år ifrån, 1 för två år ifrån och annars 0.
+ * - Karta (facit är en punkt med kartbit): 3, 2 eller 1 efter avståndet till
+ *   rätt plats, med kartbitens steg i src/map.ts. Längre bort ger 0.
  * Inget svar, eller ett svar av fel sort, ger 0.
  */
 export function pointsFor(choice: AnswerValue | null | undefined, correct: AnswerValue): number {
@@ -61,12 +64,18 @@ export function pointsFor(choice: AnswerValue | null | undefined, correct: Answe
     if (typeof choice !== 'number') return 0
     return Math.max(0, YEAR_POINTS - Math.abs(choice - correct))
   }
+  if (typeof correct === 'object') {
+    if (!isLatLng(correct) || !isLatLng(choice)) return 0
+    return pointsForDistance(distanceKm(choice, correct), regionOf(correct))
+  }
   return choice === correct ? CHOICE_POINTS : 0
 }
 
 /** Högsta möjliga poäng på en fråga, efter facit. */
 export function maxPointsFor(correct: AnswerValue): number {
-  return typeof correct === 'number' ? YEAR_POINTS : CHOICE_POINTS
+  if (typeof correct === 'number') return YEAR_POINTS
+  if (typeof correct === 'object') return MAP_POINTS
+  return CHOICE_POINTS
 }
 
 /**
@@ -79,7 +88,7 @@ export function maxPointsFor(correct: AnswerValue): number {
  * - Alla i `guests` kommer med, även de som inte svarat. Den som svarat utan
  *   att finnas bland gästerna (t.ex. borttagen dubblett) räknas inte.
  * - Frågor utan facit eller utan tidpunkt hoppas över. Frågetypen syns på
- *   facit: ett heltal är ett årtal, en bokstav är A–D.
+ *   facit: ett heltal är ett årtal, en punkt är en karta, en bokstav är A–D.
  * - Röd tråd (#179), valfri: trådpoängen enligt `threadResults` läggs till
  *   `points` men ger inga stjärnor. Utan `thread` blir listan som förut.
  */

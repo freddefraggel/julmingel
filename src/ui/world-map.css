@@ -1,0 +1,88 @@
+/* Världskartan i kartfrågan (WorldMap). Havet är sidans bakgrund, landet en inre yta. */
+.world-map {
+  position: relative;
+  width: 100%;
+  min-height: 260px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  overflow: hidden;
+  background: var(--color-bg);
+}
+
+.world-map__canvas {
+  position: absolute;
+  inset: 0;
+  background: var(--color-bg);
+  /* Fingrarna styr kartan, inte sidan. */
+  touch-action: none;
+}
+
+.world-map__canvas.leaflet-container {
+  background: var(--color-bg);
+  font-family: var(--font-body);
+  cursor: crosshair;
+}
+
+.world-map__status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 15px;
+  pointer-events: none;
+}
+
+.world-map__status p {
+  margin: 0;
+}
+
+.world-map__retry {
+  pointer-events: auto;
+  padding: 8px 16px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Leaflets zoomknappar i appens färger. */
+.world-map .leaflet-bar a {
+  width: 36px;
+  height: 36px;
+  line-height: 36px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-bottom-color: var(--color-border);
+}
+
+.world-map .leaflet-bar {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.world-map .leaflet-bar a.leaflet-disabled {
+  background: var(--color-surface);
+  color: var(--color-text-faint);
+}
+
+.world-map .leaflet-tooltip {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+  font-family: var(--font-body);
+  font-weight: 700;
+}
+
+.world-map .leaflet-tooltip-top::before {
+  border-top-color: var(--color-border);
+}
