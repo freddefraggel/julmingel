@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { CHOICE_POINTS, YEAR_POINTS } from '../scoring'
 import {
+  answerSeconds,
+  formatDuration,
   formatStart,
   mapPoint,
   maxPoints,
@@ -573,5 +575,27 @@ describe('withDefaultCriteria', () => {
   it('rör inte kriterier som redan finns', () => {
     const draft = toDraft(saved, 'demo')
     expect(withDefaultCriteria(draft, () => 'ny')).toBe(draft)
+  })
+})
+
+describe('quizets svarstid', () => {
+  it('summerar tid per fråga för varje låt', () => {
+    const draft = toDraft(quizSaved, 'e1')
+    // Last Christmas: 2 frågor à 30 s, låt 2: 1 fråga à 20 s.
+    expect(answerSeconds(draft.songs)).toBe(2 * 30 + 1 * 20)
+    expect(answerSeconds([])).toBe(0)
+  })
+
+  it('räknar standardtiden när tiden per fråga inte går att läsa', () => {
+    const draft = toDraft(quizSaved, 'e1')
+    const songs = draft.songs.map((s) => ({ ...s, seconds: 'snabbt' }))
+    expect(answerSeconds(songs)).toBe(3 * 30)
+  })
+
+  it('skriver tiden i minuter och sekunder', () => {
+    expect(formatDuration(45)).toBe('45 s')
+    expect(formatDuration(60)).toBe('1 min')
+    expect(formatDuration(1050)).toBe('17 min 30 s')
+    expect(formatDuration(1080)).toBe('18 min')
   })
 })

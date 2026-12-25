@@ -7,7 +7,9 @@ import { CountryPicker } from './CountryPicker'
 import { GuestPreview } from './GuestPreview'
 import { ImageField } from './ImageField'
 import {
+  answerSeconds,
   CHOICES,
+  formatDuration,
   formatStart,
   move,
   newQuestion,
@@ -36,6 +38,8 @@ type Props = {
   player?: PlayerConfig
   /** Poäng utöver frågorna i maxpoängen, t.ex. +7 för Röd tråd (#173). */
   extraPoints?: number
+  /** Svarstid utöver frågorna, i sekunder: tråd-frågans tid om kvällen har en Röd tråd. */
+  extraSeconds?: number
 }
 
 type Preview =
@@ -43,7 +47,7 @@ type Preview =
   | { songId: string; kind: 'error'; message: string }
 
 /** Musikquizet på Förbered kvällen: låtar i spelordning och frågor per låt. Låten spelar vidare mellan frågorna. */
-export function QuizCard({ eventId, draft, assets, onEdit, onAnswerImage, newId, player, extraPoints = 0 }: Props) {
+export function QuizCard({ eventId, draft, assets, onEdit, onAnswerImage, newId, player, extraPoints = 0, extraSeconds = 0 }: Props) {
   const [songId, setSongId] = useState<string | null>(draft.songs[0]?.songId ?? null)
   const [qId, setQId] = useState<string | null>(draft.songs[0]?.questions[0]?.qId ?? null)
 
@@ -168,6 +172,15 @@ export function QuizCard({ eventId, draft, assets, onEdit, onAnswerImage, newId,
           + Ny låt
         </Button>
       </div>
+      {draft.songs.some((s) => s.questions.length > 0) && (
+        <p className="quiz-card__length">
+          <strong>Svarstid totalt: {formatDuration(answerSeconds(draft.songs) + extraSeconds)}</strong>
+          <span className="prepare__hint">
+            Frågornas tider{extraSeconds > 0 ? ` plus ${formatDuration(extraSeconds)} för Röd tråd` : ''}. Till det kommer tiden låtarna
+            spelar innan du visar frågorna, och rättningen.
+          </span>
+        </p>
+      )}
 
       {draft.songs.length === 0 ? (
         <p className="muted">Inga låtar än. Varje låt får en eller flera frågor, och låten spelar vidare mellan dem.</p>
