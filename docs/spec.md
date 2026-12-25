@@ -10,7 +10,7 @@
 
 - **Kartfråga.** En ny svarstyp, `answerType: "map"`, där gästen trycker ut en plats på en världskarta. Frågan har `options: { region }`, kartbiten som visas från början (`world`, `europe`, `nordic` eller `sweden`). Rätt plats ligger som `{ lat, lng, region }` i `secret/correct/{qId}` och kopieras till `reveal/correct`. Svaret `answers/{qId}/{uid}.choice` är då `{ lat, lng }` (fyra decimaler). Se Kartfrågor.
 - **Poäng.** En kartfråga ger 3, 2 eller 1 poäng beroende på avståndet till rätt plats (storcirkelavstånd). Gränserna beror på kartbiten: världen 500 / 1 500 / 3 000 km, Europa 150 / 400 / 800 km, Norden 75 / 200 / 400 km, Sverige 25 / 75 / 150 km. Stjärnor ges som för årtal: för alla svar som ger poäng.
-- **Kartan** är Leaflet med land och gränser från `world-atlas` (Natural Earth, public domain), utan namn och utan karttjänst. Allt följer med bygget och laddas först när en kartfråga visas.
+- **Kartan** är Leaflet med land och gränser från `world-atlas` och de större sjöarna från Natural Earth (`ne_50m_lakes`, byggd till `src/assets/lakes-50m.json` med `scripts/build-lakes.mjs`), allt public domain, utan namn och utan karttjänst. Allt följer med bygget och laddas först när en kartfråga visas.
 - **Databasreglerna** godkänner `{ lat, lng }` med lat −90…90 och lng −180…180 på en kartfråga, och inga andra fält. En bokstav eller ett årtal på en kartfråga och en punkt på en vanlig fråga nekas.
 
 ## Ändrat 2026-12-01

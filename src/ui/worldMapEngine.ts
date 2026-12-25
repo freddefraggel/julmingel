@@ -1,5 +1,5 @@
-// Kartan bakom WorldMap: Leaflet med land- och gränslinjer från world-atlas
-// (Natural Earth, public domain). Inga kartbrickor och ingen karttjänst – allt
+// Kartan bakom WorldMap: Leaflet med land- och gränslinjer från world-atlas och
+// de större sjöarna (Natural Earth, public domain). Inga kartbrickor och ingen karttjänst – allt
 // följer med bygget. Laddas med import() först när en kartfråga visas, så att
 // kvällar utan kartfrågor inte hämtar varken Leaflet eller kartdatan.
 import L from 'leaflet'
@@ -9,6 +9,8 @@ import type { FeatureCollection, MultiLineString, Position } from 'geojson'
 import type { GeometryCollection, Topology } from 'topojson-specification'
 // Som en egen fil i bygget (?url), som hämtas när kartan visas första gången.
 import countriesUrl from 'world-atlas/countries-50m.json?url'
+// Sjöarna, byggda med scripts/build-lakes.mjs.
+import lakesUrl from '../assets/lakes-50m.json?url'
 import { MAP_REGIONS } from '../map'
 import type { LatLng, MapRegion } from '../types'
 
@@ -55,7 +57,7 @@ function colors(element: HTMLElement) {
 }
 
 type CountriesTopology = Topology<{ countries: GeometryCollection }>
-type Geometry = { land: FeatureCollection; borders: MultiLineString }
+type Geometry = { land: FeatureCollection; borders: MultiLineString; lakes: FeatureCollection }
 
 type Ring = Position[]
 const jumps = (ring: Ring) => ring.some((p, i) => i > 0 && Math.abs(p[0]! - ring[i - 1]![0]!) > 180)
@@ -103,16 +105,20 @@ function splitLines(lines: MultiLineString): MultiLineString {
 // Samma geometri för alla kartor på sidan; hämtas en gång.
 let geometry: Promise<Geometry> | null = null
 
-/** Hämtar land och gränser. Misslyckas hämtningen provas den igen nästa gång. */
+function fetchJson<T>(url: string): Promise<T> {
+  return fetch(url).then((res) => {
+    if (!res.ok) throw new Error(`Kartan kunde inte hämtas (${res.status})`)
+    return res.json() as Promise<T>
+  })
+}
+
+/** Hämtar land, gränser och sjöar. Misslyckas hämtningen provas den igen nästa gång. */
 export function loadGeometry(): Promise<Geometry> {
-  geometry ??= fetch(countriesUrl)
-    .then((res) => {
-      if (!res.ok) throw new Error(`Kartan kunde inte hämtas (${res.status})`)
-      return res.json() as Promise<CountriesTopology>
-    })
-    .then((topology) => ({
+  geometry ??= Promise.all([fetchJson<CountriesTopology>(countriesUrl), fetchJson<FeatureCollection>(lakesUrl)])
+    .then(([topology, lakes]) => ({
       land: unwrapLand(feature(topology, topology.objects.countries)),
       borders: splitLines(mesh(topology, topology.objects.countries, (a, b) => a !== b)),
+      lakes,
     }))
     .catch((error: unknown) => {
       geometry = null
@@ -123,8 +129,8 @@ export function loadGeometry(): Promise<Geometry> {
 
 const toBounds = (region: MapRegion) => L.latLngBounds(MAP_REGIONS[region].bounds)
 
-/** Skapar kartan i `element`. Land och gränser måste vara hämtade (loadGeometry). */
-export function createMap(element: HTMLElement, { land, borders }: Geometry, { region, onPick }: Options): MapView {
+/** Skapar kartan i `element`. Land, gränser och sjöar måste vara hämtade (loadGeometry). */
+export function createMap(element: HTMLElement, { land, borders, lakes }: Geometry, { region, onPick }: Options): MapView {
   const c = colors(element)
   const map = L.map(element, {
     preferCanvas: true,
@@ -150,6 +156,11 @@ export function createMap(element: HTMLElement, { land, borders }: Geometry, { r
     style: { fillColor: c.land, fillOpacity: 1, color: c.coast, weight: 0.8 },
   }).addTo(map)
   L.geoJSON(borders, { interactive: false, style: { color: c.border, weight: 0.8, fill: false } }).addTo(map)
+  // Sjöarna i havets färg, efter gränserna så att gränslinjerna inte syns över vattnet.
+  L.geoJSON(lakes, {
+    interactive: false,
+    style: { fillColor: c.outline, fillOpacity: 1, color: c.coast, weight: 0.6 },
+  }).addTo(map)
 
   const ringLayer = L.layerGroup().addTo(map)
   let currentRings: MapRings | null = null
