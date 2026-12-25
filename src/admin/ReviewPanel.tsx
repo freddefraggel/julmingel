@@ -5,7 +5,9 @@ import { hasThread } from '../thread'
 import { optionOf, type Answer, type AnswerValue, type EventConfig, type Guest, type LiveState, type QuestionTiming } from '../types'
 import { Button, countryName, Flag } from '../ui'
 import { MedleyControls } from './MedleyControls'
-import { answerStats, CHOICES, positionLabel, quizPlan, yearAnswerStats, type PlannedQuestion } from './quiz'
+import { isLatLng } from '../map'
+import { MapAnswers } from './MapAnswers'
+import { answerStats, CHOICES, mapAnswerStats, positionLabel, quizPlan, yearAnswerStats, type PlannedQuestion } from './quiz'
 import { YearAnswers } from './YearAnswers'
 import './country-picker.css'
 import './quiz.css'
@@ -84,6 +86,8 @@ export function ReviewPanel({ eventId, config, live, guests, disabled, save }: P
   const songs = groupBySong(plan)
   const year = current?.question.answerType === 'year' ? current.question.options : null
   const yearStats = year ? yearAnswerStats(answers, guests, year, right) : null
+  const mapQuestion = current?.question.answerType === 'map' ? current.question : null
+  const mapStats = mapQuestion ? mapAnswerStats(answers, guests, right) : null
 
   return (
     <div className="quiz-panel review-panel">
@@ -122,13 +126,15 @@ export function ReviewPanel({ eventId, config, live, guests, disabled, save }: P
                 {positionLabel(current)} · totalt {current.overall} av {plan.length}
               </span>
               <strong>
-                {yearStats
-                  ? `${yearStats.scoring} av ${guestCount} fick poäng`
+                {yearStats || mapStats
+                  ? `${(yearStats ?? mapStats)!.scoring} av ${guestCount} fick poäng`
                   : `${typeof right === 'string' ? stats.counts[right] : 0} av ${guestCount} hade rätt`}
               </strong>
             </div>
             <h3 className="quiz-panel__question">{current.question.text}</h3>
-            {year && yearStats ? (
+            {mapQuestion && mapStats ? (
+              <MapAnswers question={mapQuestion} stats={mapStats} correct={isLatLng(right) ? right : undefined} review />
+            ) : year && yearStats ? (
               <>
                 <p className="year-answers__right">
                   Rätt år: <strong>{typeof right === 'number' ? right : '–'}</strong>

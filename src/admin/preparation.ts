@@ -1,9 +1,23 @@
 // Förbered kvällen: utkastet som admin redigerar, och hur det blir till
 // config/ och secret/. Rena funktioner utan Firebase, så att de kan testas.
+import { isLatLng, isMapRegion, MAP_POINTS, roundLatLng } from '../map'
 import { CHOICE_POINTS, YEAR_POINTS } from '../scoring'
 import { parseTrackLink } from '../spotify'
 import { isCountry } from '../ui/Flag'
-import { isChoiceQuestion, type AnswerValue, type Choice, type Criterion, type EventConfig, type GloggNumber, type GuestClass, type Question, type Song } from '../types'
+import {
+  isChoiceQuestion,
+  type AnswerValue,
+  type Choice,
+  type ChoiceQuestion,
+  type Criterion,
+  type EventConfig,
+  type GloggNumber,
+  type GuestClass,
+  type LatLng,
+  type MapRegion,
+  type Question,
+  type Song,
+} from '../types'
 
 export const CLASSES: readonly GuestClass[] = ['vanlig', 'alkfri']
 export const CHOICES: readonly Choice[] = ['A', 'B', 'C', 'D']
@@ -30,6 +44,11 @@ export type DraftQuestion = {
   yearMax: string
   /** Årtal: rätt år, som text i fältet. Sparas som heltal, bara i secret/correct. */
   yearCorrect: string
+  /** Karta: kartbiten som gästen ser från början. Sparas i config och med facit. */
+  mapRegion: MapRegion
+  /** Karta: rätt plats som text i fälten (klick på kartan fyller i dem). Sparas bara i secret/correct. */
+  mapLat: string
+  mapLng: string
 }
 
 export type DraftSong = {
@@ -114,6 +133,9 @@ export function newQuestion(qId: string): DraftQuestion {
     yearMin: '',
     yearMax: '',
     yearCorrect: '',
+    mapRegion: 'world',
+    mapLat: '',
+    mapLng: '',
   }
 }
 
@@ -172,12 +194,20 @@ export function yearRange(q: DraftQuestion): { min: number; max: number; correct
   return { min, max, correct }
 }
 
-/** Kvällens maxpoäng: 2 per fråga med A–D och 3 per årtalsfråga (src/scoring.ts). */
+/** Kvällens maxpoäng: 2 per fråga med A–D och 3 per årtals- eller kartfråga (src/scoring.ts). */
 export function maxPoints(songs: readonly DraftSong[]): number {
-  return songs.reduce(
-    (n, s) => n + s.questions.reduce((m, q) => m + (q.answerType === 'year' ? YEAR_POINTS : CHOICE_POINTS), 0),
-    0,
-  )
+  const pointsOf = (q: DraftQuestion) => (q.answerType === 'year' ? YEAR_POINTS : q.answerType === 'map' ? MAP_POINTS : CHOICE_POINTS)
+  return songs.reduce((n, s) => n + s.questions.reduce((m, q) => m + pointsOf(q), 0), 0)
+}
+
+/** Rätt plats på en kartfråga, eller null om latitud eller longitud saknas eller är ogiltig. */
+export function mapPoint(q: Pick<DraftQuestion, 'mapLat' | 'mapLng'>): LatLng | null {
+  const parse = (text: string) => {
+    const t = text.trim().replace(',', '.')
+    return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : Number.NaN
+  }
+  const point = { lat: parse(q.mapLat), lng: parse(q.mapLng) }
+  return isLatLng(point) ? roundLatLng(point) : null
 }
 
 /** Antal låtar, frågor och maxpoäng, till rubriken ”Musikquiz · 5 låtar · 12 frågor · max 30 p”. `extra` = t.ex. +7 för Röd tråd. */
@@ -246,6 +276,17 @@ function toDraftSongs(saved: Saved): DraftSong[] {
         .filter(([, q]) => q.songId === songId)
         .map(([qId, q]): DraftQuestion => {
           const correct = saved.correct?.[qId]
+          if (q.answerType === 'map') {
+            const point = isLatLng(correct) ? correct : null
+            return {
+              ...newQuestion(qId),
+              text: q.text ?? '',
+              answerType: 'map',
+              mapRegion: isMapRegion(q.options?.region) ? q.options.region : 'world',
+              mapLat: point ? String(point.lat) : '',
+              mapLng: point ? String(point.lng) : '',
+            }
+          }
           if (!isChoiceQuestion(q)) {
             return {
               ...newQuestion(qId),
@@ -300,6 +341,19 @@ export function toPayload(draft: Draft): SavePayload {
       secondsPerQuestion: parseSeconds(s.seconds) ?? DEFAULT_SECONDS,
     }
     for (const q of s.questions) {
+      if (q.answerType === 'map') {
+        // Bara kartbiten i config. Rätt plats, med kartbiten, bara i secret/correct.
+        payload['config/questions'][q.qId] = {
+          songId: s.songId,
+          order: ++order,
+          text: q.text.trim(),
+          answerType: 'map',
+          options: { region: q.mapRegion },
+        }
+        const point = mapPoint(q)
+        if (point) payload['secret/correct'][q.qId] = { ...point, region: q.mapRegion }
+        continue
+      }
       if (q.answerType === 'year') {
         // Bara tidslinjen i config. Rätt år, som heltal, bara i secret/correct.
         payload['config/questions'][q.qId] = {
@@ -318,7 +372,7 @@ export function toPayload(draft: Draft): SavePayload {
         songId: s.songId,
         order: ++order,
         text: q.text.trim(),
-        answerType: q.answerType,
+        answerType: q.answerType as ChoiceQuestion['answerType'],
         options: { A: source.A.trim(), B: source.B.trim(), C: source.C.trim(), D: source.D.trim() },
       }
       if (q.correct) payload['secret/correct'][q.qId] = q.correct
@@ -364,6 +418,10 @@ export function problems(draft: Draft): string[] {
       if (!q.text.trim()) list.push(`${question} saknar text.`)
       if (q.answerType === 'year') {
         list.push(...yearProblems(question, q))
+        return
+      }
+      if (q.answerType === 'map') {
+        if (!mapPoint(q)) list.push(`${question}: klicka på kartan där rätt plats ligger.`)
         return
       }
       const source = optionsFor(q)

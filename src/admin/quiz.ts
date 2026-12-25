@@ -1,8 +1,9 @@
 // Musikquizet hos admin: frågornas ordning, vad som kommer härnäst och svaren.
 // Rena funktioner utan Firebase, så att de kan testas.
+import { distanceKm, isLatLng } from '../map'
 import { pointsFor } from '../scoring'
 import { songCues, type SongCue } from '../spotify'
-import type { Answer, AnswerValue, Choice, EventConfig, Guest, Question, YearRange } from '../types'
+import type { Answer, AnswerValue, Choice, EventConfig, Guest, LatLng, Question, YearRange } from '../types'
 
 export const CHOICES: readonly Choice[] = ['A', 'B', 'C', 'D']
 
@@ -71,8 +72,8 @@ export function answerStats(answers: Record<string, Answer> | null | undefined, 
     if (typeof choice === 'string' && choice in counts) {
       counts[choice] += 1
       answered += 1
-    } else if (typeof choice === 'number') {
-      // Årtalsfrågor: fördelningen per år räknas i yearAnswerStats.
+    } else if (typeof choice === 'number' || isLatLng(choice)) {
+      // Årtals- och kartfrågor: fördelningen räknas i yearAnswerStats och mapAnswerStats.
       answered += 1
     } else {
       waiting.push(guest.name)
@@ -254,4 +255,50 @@ export function yearAnswerStats(
 export function formatYearsOff(off: number): string {
   const rounded = Math.round(off * 10) / 10
   return `${rounded.toLocaleString('sv-SE', { maximumFractionDigits: 1 })} år ifrån`
+}
+
+/** Ett svar på en kartfråga. `km` och `points` är null utan facit. */
+export type MapAnswerRow = { uid: string; name: string; point: LatLng; km: number | null; points: number | null }
+
+export type MapAnswerStats = {
+  /** Svaren, närmast först när facit finns, annars i namnordning. */
+  rows: MapAnswerRow[]
+  answered: number
+  /** Fick poäng. */
+  scoring: number
+  /** Hur långt ifrån gästerna var i snitt, i km. Null utan svar eller facit. */
+  averageKm: number | null
+}
+
+/**
+ * Svaren på en kartfråga: var gästerna satte nålen, hur långt ifrån rätt plats
+ * de var och hur många som fick poäng. Bara gäster som finns räknas.
+ */
+export function mapAnswerStats(
+  answers: Record<string, Answer> | null | undefined,
+  guests: Record<string, Guest> | null | undefined,
+  correct: AnswerValue | null | undefined,
+): MapAnswerStats {
+  const right = isLatLng(correct) ? correct : null
+  const rows: MapAnswerRow[] = []
+  for (const [uid, guest] of Object.entries(guests ?? {})) {
+    const choice = answers?.[uid]?.choice
+    if (!isLatLng(choice)) continue
+    rows.push({
+      uid,
+      name: guest.name,
+      point: choice,
+      km: right ? distanceKm(choice, right) : null,
+      points: right ? pointsFor(choice, correct!) : null,
+    })
+  }
+  const byName = new Intl.Collator('sv').compare
+  rows.sort((a, b) => (a.km ?? 0) - (b.km ?? 0) || byName(a.name, b.name))
+  const answered = rows.length
+  return {
+    rows,
+    answered,
+    scoring: rows.filter((r) => (r.points ?? 0) > 0).length,
+    averageKm: answered && right ? rows.reduce((sum, r) => sum + (r.km ?? 0), 0) / answered : null,
+  }
 }

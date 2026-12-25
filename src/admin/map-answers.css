@@ -1,0 +1,56 @@
+/* Admin – svaren på en kartfråga */
+.map-answers {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.map-answers__map {
+  height: 420px;
+}
+
+.map-answers__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+}
+
+.map-answers__facts div {
+  flex: 1 1 120px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+
+.map-answers__facts dt {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.map-answers__facts dd {
+  margin: 4px 0 0;
+  font-family: var(--font-heading);
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--color-gold);
+}
+
+.map-answers__closest {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 22px;
+}
+
+.map-answers__closest li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.map-answers__name {
+  font-weight: 700;
+}

@@ -59,8 +59,8 @@ export type Song = {
   secondsPerQuestion: number
 }
 
-/** En quizfråga: A–D med text eller bilder, eller ett årtal på en tidslinje (#110). */
-export type Question = ChoiceQuestion | YearQuestion
+/** En quizfråga: A–D med text eller bilder, ett årtal på en tidslinje (#110), eller en plats på kartan. */
+export type Question = ChoiceQuestion | YearQuestion | MapQuestion
 
 export type EventConfig = {
   name: string
@@ -163,7 +163,7 @@ export type Rating = 1 | 2 | 3 | 4 | 5
 export type GuestRatings = Record<GloggNumber, Record<string, Rating>>
 
 export type Answer = {
-  /** A–D, eller ett år (heltal) på en årtalsfråga. */
+  /** A–D, ett år (heltal) på en årtalsfråga, eller en punkt på en kartfråga. */
   choice: AnswerValue
   at: ServerTime
 }
@@ -224,8 +224,11 @@ export type GuestNotes = Record<GloggNumber, string>
 /** Längsta tillåtna anteckning, samma gräns som i databasreglerna. */
 export const NOTE_MAX_LENGTH = 500
 
-/** Ett svar eller facit: bokstaven A–D, eller ett år (heltal) på en årtalsfråga. */
-export type AnswerValue = Choice | number
+/**
+ * Ett svar eller facit: bokstaven A–D, ett år (heltal) på en årtalsfråga, eller
+ * en punkt på en kartfråga. Facit på en kartfråga har också kartbiten (`MapCorrect`).
+ */
+export type AnswerValue = Choice | number | LatLng | MapCorrect
 
 /** Tidslinjen i en årtalsfråga, `options` när answerType är "year". */
 export type YearRange = { min: number; max: number }
@@ -249,9 +252,15 @@ export type YearQuestion = QuestionBase & {
   options: YearRange
 }
 
-/** Sant för frågor med svaren A–D (text eller bild). */
+/** Kartfråga: gästen sätter en nål på kartan; facit är en punkt med kartbiten. */
+export type MapQuestion = QuestionBase & {
+  answerType: 'map'
+  options: { region: MapRegion }
+}
+
+/** Sant för frågor med svaren A–D (text, bild eller flagga). */
 export function isChoiceQuestion(question: Question | undefined | null): question is ChoiceQuestion {
-  return !!question && question.answerType !== 'year'
+  return !!question && question.answerType !== 'year' && question.answerType !== 'map'
 }
 
 /** Svarstexten (eller imageId) för A–D. Tom för årtalsfrågor, som inte har några alternativ. */
@@ -362,3 +371,14 @@ export type ThreadResult = {
 
 /** Längsta tillåtna trådsvar, samma gräns som i databasreglerna. */
 export const THREAD_ANSWER_MAX_LENGTH = 80
+
+// ── Kartfråga ───────────────────────────────────────────────────────────────
+
+/** Kartbiten som kartfrågan visar från början, och som bestämmer poängstegen (src/map.ts). */
+export type MapRegion = 'world' | 'europe' | 'nordic' | 'sweden'
+
+/** En punkt på kartan i grader: lat −90…90, lng −180…180. */
+export type LatLng = { lat: number; lng: number }
+
+/** Facit på en kartfråga: platsen och kartbiten, så att poängen kan räknas från facit som för årtal. */
+export type MapCorrect = LatLng & { region: MapRegion }

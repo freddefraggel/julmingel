@@ -21,6 +21,7 @@ import {
   type DraftSong,
 } from './preparation'
 import { RowActions } from './RowActions'
+import { MapQuestion } from './MapQuestion'
 import { YearQuestion } from './YearQuestion'
 
 type Props = {
@@ -404,6 +405,8 @@ function QuestionEditor({ eventId, number, index, count, question, spotifyUri, a
 
       {question.answerType === 'year' ? (
         <YearQuestion question={question} onChange={onChange} spotifyUri={spotifyUri} />
+      ) : question.answerType === 'map' ? (
+        <MapQuestion question={question} onChange={onChange} />
       ) : (
         <ChoiceAnswers eventId={eventId} question={question} assets={assets} onChange={onChange} onImage={onImage} />
       )}
@@ -416,6 +419,7 @@ const ANSWER_TYPES: readonly { type: DraftQuestion['answerType']; label: string 
   { type: 'image', label: 'Bild (A–D)' },
   { type: 'flag', label: 'Flagga' },
   { type: 'year', label: 'Årtal' },
+  { type: 'map', label: 'Karta' },
 ]
 
 type ChoiceAnswersProps = Pick<QuestionEditorProps, 'eventId' | 'question' | 'assets' | 'onChange' | 'onImage'>
