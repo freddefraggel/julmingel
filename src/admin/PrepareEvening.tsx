@@ -312,6 +312,7 @@ function Prepare({ eventId }: { eventId: string }) {
             newId={(kind) => newConfigId(eventId, kind)}
             player={playerConfig}
             extraPoints={hasThread(saved.config) ? THREAD_MAX_POINTS : 0}
+            extraSeconds={hasThread(saved.config) ? Math.round((saved.config?.thread?.durationMs ?? 0) / 1000) : 0}
           />
           <ThreadCard
             eventId={eventId}

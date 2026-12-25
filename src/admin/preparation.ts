@@ -218,6 +218,23 @@ export function quizSummary(songs: readonly DraftSong[], extra = 0): string {
   return `Musikquiz · ${s} · ${q} · max ${maxPoints(songs) + extra} p`
 }
 
+/**
+ * Quizets svarstid i sekunder: varje frågas tid (låtens tid per fråga) summerad.
+ * Tiden låten spelar innan frågan visas styr admin under kvällen och räknas inte.
+ */
+export function answerSeconds(songs: readonly DraftSong[]): number {
+  return songs.reduce((sum, s) => sum + s.questions.length * (parseSeconds(s.seconds) ?? DEFAULT_SECONDS), 0)
+}
+
+/** 45 → ”45 s”, 1050 → ”17 min 30 s”, 1080 → ”18 min”. */
+export function formatDuration(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds))
+  if (total < 60) return `${total} s`
+  const minutes = Math.floor(total / 60)
+  const rest = total % 60
+  return rest === 0 ? `${minutes} min` : `${minutes} min ${rest} s`
+}
+
 /** Frågans nummer i hela quizet (1, 2, …), i låtarnas ordning. */
 export function questionNumber(songs: readonly DraftSong[], songIndex: number, questionIndex: number): number {
   return songs.slice(0, songIndex).reduce((n, s) => n + s.questions.length, 0) + questionIndex + 1

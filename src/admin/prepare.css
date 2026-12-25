@@ -547,3 +547,16 @@
 .song-editor__listen-error {
   margin: 0;
 }
+
+/* Quizets totala svarstid under rubriken på quizkortet. */
+.quiz-card__length {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 12px;
+}
+
+.quiz-card__length strong {
+  font-weight: 600;
+  color: var(--color-text);
+}
