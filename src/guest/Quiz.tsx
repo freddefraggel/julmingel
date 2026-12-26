@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { sendAnswer, subscribeOwnAnswer, subscribeServerTimeOffset } from '../data'
 import { starsFor } from '../scoring'
 import { threadPosition } from '../thread'
-import { quizTiming } from '../live'
+import { hasTasting, quizTiming } from '../live'
 import { optionOf, type Answer, type AnswerValue, type Choice, type EventConfig, type LiveState, type QuestionTiming } from '../types'
 import { countryName, CupTimer, Flag, Garland, Stars, ThreadBadge } from '../ui'
 import { useAsset } from './assets'
@@ -19,13 +19,18 @@ type Props = {
   uid: string
   config: EventConfig | null
   live: LiveState
-  /** *Till provningen*: gästen lämnar quizvyn tills nästa fråga visas. */
+  /** *Till provningen* (*Till startsidan* utan provning): gästen lämnar quizvyn tills nästa fråga visas. */
   onLeave?: () => void
   /**
    * Förhandsvisning på Förbered kvällen (#131): inga anrop till databasen.
    * Svaret hålls lokalt och klientens klocka räcker, eftersom inget räknas.
    */
   preview?: boolean
+}
+
+/** Knappen som stänger quizvyn: till provningen, eller till startsidan när kvällen inte har någon provning. */
+export function leaveLabel(config: EventConfig | null): string {
+  return hasTasting(config) ? 'Till provningen' : 'Till startsidan'
 }
 
 /** Var frågan ligger: ”Låt 2 · fråga 1 av 3”, och om nästa fråga gäller samma låt. */
@@ -98,7 +103,7 @@ export function Quiz({ eventId, uid, config, live, onLeave, preview = false }: P
   if (quiz.state === 'playing' || !timing) {
     const song = questionPosition(config, currentQId)
     return (
-      <QuizPage label={song ? `Musikquiz · låt ${song.songNumber}` : ''} onLeave={onLeave} title={false} badge={threadBadge}>
+      <QuizPage label={song ? `Musikquiz · låt ${song.songNumber}` : ''} onLeave={onLeave} leaveLabel={leaveLabel(config)} title={false} badge={threadBadge}>
         <div className="quiz-listen">
           <span className="quiz-listen__eq" aria-hidden="true">
             <span />
@@ -180,7 +185,7 @@ export function Quiz({ eventId, uid, config, live, onLeave, preview = false }: P
   const potential = starsFor(serverNow, timing)
 
   return (
-    <QuizPage label={position.label} onLeave={onLeave} badge={threadBadge}>
+    <QuizPage label={position.label} onLeave={onLeave} leaveLabel={leaveLabel(config)} badge={threadBadge}>
       <div className="quiz-bar">
         <span className="quiz-bar__eq" aria-hidden="true">
           <span />
@@ -249,13 +254,15 @@ type QuizPageProps = {
   children: ReactNode
   /** Länken *Till provningen* uppe till vänster. */
   onLeave?: () => void
+  /** Texten på länken, se leaveLabel(). */
+  leaveLabel?: string
   /** Rubriken *Musikquiz*; 5a visar i stället bara låten till höger. */
   title?: boolean
   /** Röd tråd: etiketten ”Röd tråd n/N” under huvudet, bara på trådlåtar. */
   badge?: ReactNode
 }
 
-function QuizPage({ label, children, onLeave, title = true, badge }: QuizPageProps) {
+function QuizPage({ label, children, onLeave, leaveLabel = 'Till provningen', title = true, badge }: QuizPageProps) {
   return (
     <main className="page guest-page quiz">
       <Garland />
@@ -265,7 +272,7 @@ function QuizPage({ label, children, onLeave, title = true, badge }: QuizPagePro
             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M15 6l-6 6 6 6" />
             </svg>
-            Till provningen
+            {leaveLabel}
           </button>
         ) : (
           title && <span className="eyebrow eyebrow--gold">Musikquiz</span>
@@ -334,7 +341,7 @@ function TimeUp({ label, badge, config, live, qId, timing, answer, sameSongNext,
   const scoredByDistance = question?.answerType === 'year' || question?.answerType === 'map'
 
   return (
-    <QuizPage label={label} onLeave={onLeave} badge={badge}>
+    <QuizPage label={label} onLeave={onLeave} leaveLabel={leaveLabel(config)} badge={badge}>
       <div className="quiz-done">
         <div className="quiz-done__icon" aria-hidden="true">
           <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -364,7 +371,7 @@ function TimeUp({ label, badge, config, live, qId, timing, answer, sameSongNext,
         <p className="quiz-done__next">
           {sameSongNext ? 'Lyssna vidare – nästa fråga handlar om samma låt.' : 'Nästa fråga kommer med en ny låt.'}
           <br />
-          Tryck på Till provningen när du vill.
+          Tryck på {leaveLabel(config)} när du vill.
         </p>
       </div>
       {answered && (

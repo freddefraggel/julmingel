@@ -51,7 +51,7 @@ export default function GuestApp() {
     return <GuestMessage title="Välkommen!" text="Skanna QR-koden hos värden för att gå med i kvällen." />
   }
   if (state.kind === 'loading') {
-    return <GuestMessage title="Ett ögonblick…" text="Vi letar upp din plats vid glöggen." busy />
+    return <GuestMessage title="Ett ögonblick…" text="Vi letar upp din plats i kvällen." busy />
   }
   if (state.kind === 'home') {
     return <GuestLive eventId={link.eventId} uid={state.uid} guest={state.guest} />
