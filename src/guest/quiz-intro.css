@@ -1,0 +1,120 @@
+/* Exempel på en quizfråga (QuizIntro): en stillbild med numrerade markeringar. */
+.quiz-intro__head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.quiz-intro__lead {
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.quiz-intro__example {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 28px 14px 16px;
+  border-radius: var(--radius-xl);
+  border: 2px dashed var(--color-border);
+  background: var(--color-surface);
+  pointer-events: none;
+}
+
+.quiz-intro__example .quiz-bar {
+  position: relative;
+  background: var(--color-surface-2);
+}
+
+.quiz-intro__example .quiz-question {
+  font-size: 24px;
+}
+
+.quiz-intro__example .quiz-option {
+  min-height: 64px;
+  cursor: default;
+}
+
+.quiz-intro__example .quiz-option__text {
+  font-size: 18px;
+}
+
+.quiz-intro__tag {
+  position: absolute;
+  top: 8px;
+  left: 14px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+
+.quiz-intro__stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.quiz-intro__options {
+  position: relative;
+}
+
+.quiz-intro__example .quiz-bar > .quiz-intro__mark,
+.quiz-intro__options > .quiz-intro__mark {
+  position: absolute;
+  top: -12px;
+  right: -8px;
+}
+
+.quiz-intro__mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-pill);
+  background: var(--color-rose);
+  color: var(--color-bg);
+  font-size: 14px;
+  font-weight: 800;
+  box-shadow: 0 0 0 3px var(--color-bg);
+}
+
+.quiz-intro__mark--plain {
+  background: var(--color-gold);
+  color: var(--color-on-gold);
+}
+
+.quiz-intro__list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quiz-intro__list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.quiz-intro__point {
+  display: block;
+  margin-top: 4px;
+}
+
+.quiz-intro__point:first-child {
+  display: inline;
+  margin-top: 0;
+}
+
+.quiz-intro__foot {
+  font-size: 14px;
+}
