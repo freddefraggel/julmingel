@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { subscribeOwnGuess, subscribeResults, subscribeReveal } from '../data'
 import type { EventConfig, EventResults, EventReveal, Guess, GuestClass, LeaderboardEntry } from '../types'
+import { hasTasting } from '../live'
 import { Garland } from '../ui'
 import { BackButton } from './BackButton'
 import { cleanMap, guessScore } from './Guess'
@@ -66,7 +67,7 @@ export function Leaderboard({ eventId, uid, guestClass, config, step, final, onB
         <div className="candy" aria-hidden="true" />
       </div>
 
-      {done && (results.gloggOfEvening || results.gloggRanking || guessed) && (
+      {done && hasTasting(config) && (results.gloggOfEvening || results.gloggRanking || guessed) && (
         <section className="card leaderboard__section" aria-label="Glöggprovning">
           <h2>Glöggprovning</h2>
           {results.gloggOfEvening && (
@@ -172,7 +173,7 @@ export function Leaderboard({ eventId, uid, guestClass, config, step, final, onB
       {step === null && rows.length === 0 ? (
         <div className="quiz-wait">
           <h2>Snart dags!</h2>
-          <p className="muted">Quizledaren avslöjar topplistan. Håll i glöggen.</p>
+          <p className="muted">Quizledaren avslöjar topplistan.{hasTasting(config) ? ' Håll i glöggen.' : ' Håll i hatten.'}</p>
         </div>
       ) : (
         <section className="card leaderboard__section" aria-label="Musikquiz">

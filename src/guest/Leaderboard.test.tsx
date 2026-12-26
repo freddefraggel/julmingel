@@ -56,6 +56,19 @@ describe('Topplistan på mobilen', () => {
   it('väntar tills avslöjandet börjar', () => {
     render(<Leaderboard eventId="demo" uid="u5" guestClass="vanlig" config={config} step={null} final={false} />)
     expect(screen.getByRole('heading', { name: 'Snart dags!' })).toBeInTheDocument()
+    expect(screen.getByText(/Håll i glöggen/)).toBeInTheDocument()
+  })
+
+  it('utan glöggprovning nämns ingen glögg, inte ens om det finns glöggresultat', () => {
+    const quizOnly = { ...config, tasting: false }
+    render(<Leaderboard eventId="demo" uid="u5" guestClass="vanlig" config={quizOnly} step={null} final={false} />)
+    expect(screen.getByText('Quizledaren avslöjar topplistan. Håll i hatten.')).toBeInTheDocument()
+    cleanup()
+
+    render(<Leaderboard eventId="demo" uid="u5" guestClass="vanlig" config={quizOnly} step={4} final />)
+    act(() => pushResults({ leaderboard: { u5: entry('Eva', 1, 2) }, gloggOfEvening: { vanlig: { gId: 'g1', avg: 4 } } }))
+    expect(screen.queryByRole('region', { name: 'Glöggprovning' })).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Musikquiz' })).toBeInTheDocument()
   })
 
   it('visar plats 5 och nedåt med topp 4 som frågetecken, och följer stegen', () => {

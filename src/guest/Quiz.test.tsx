@@ -187,6 +187,21 @@ describe('Quizfrågan', () => {
     expect(onLeave).toHaveBeenCalled()
   })
 
+  it('utan glöggprovning heter knappen Till startsidan, också när tiden är ute', () => {
+    const quizOnly = { ...config, tasting: false }
+    const onLeave = vi.fn()
+    render(<Quiz eventId="demo" uid="u1" config={quizOnly} live={{ stage: 'evening', quiz: { state: 'playing', songId: 's2', qId: 'q1' } }} onLeave={onLeave} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Till startsidan' }))
+    expect(onLeave).toHaveBeenCalled()
+    cleanup()
+
+    atServerTime(OPENED + 30_000)
+    render(<Quiz eventId="demo" uid="u1" config={quizOnly} live={live('q1')} onLeave={onLeave} />)
+    expect(screen.getByRole('button', { name: 'Till startsidan' })).toBeInTheDocument()
+    expect(screen.getByText(/Tryck på Till startsidan när du vill/)).toBeInTheDocument()
+    expect(screen.queryByText(/provning/i)).not.toBeInTheDocument()
+  })
+
   it('stjärnorna räknas från när frågan visades, inte från när låten startade', () => {
     // Låten har spelat länge; frågan visades för 2 s sedan, så alla tre stjärnor finns kvar.
     renderQuiz(live('q1'))
