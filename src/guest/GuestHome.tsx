@@ -6,7 +6,7 @@ import { Garland, Snow } from '../ui'
 import { questionNumber } from './QuizLayer'
 
 /** Undersidorna som Hem länkar till. */
-export type HomeTarget = 'ranka' | 'glogger' | 'gissa'
+export type HomeTarget = 'ranka' | 'glogger' | 'gissa' | 'exempel'
 
 type Props = {
   guest: Guest
@@ -68,6 +68,7 @@ export function GuestHome({ guest, live, config, ratings, onOpen, thread }: Prop
                 <span className="home-tonight__text">
                   <strong>{step.title}</strong>
                   <span className="muted">{step.text}</span>
+                  {step.title === 'Musikquiz' && onOpen && <ExampleLink onOpen={onOpen} />}
                 </span>
               </li>
             ))}
@@ -145,6 +146,7 @@ export function GuestHome({ guest, live, config, ratings, onOpen, thread }: Prop
             </span>
           )}
           {withThread && thread}
+          {onOpen && questions > 0 && done === 0 && <ExampleLink onOpen={onOpen} />}
         </section>
       ) : stage === 'evening' && questions > 0 && (
         <p className="home-quiz">
@@ -152,10 +154,27 @@ export function GuestHome({ guest, live, config, ratings, onOpen, thread }: Prop
           <span>
             <strong>Musikquiz</strong> ·{' '}
             {done >= questions ? 'alla frågor klara' : `${done} av ${questions} frågor klara · nästa kan komma när som helst`}
+            {onOpen && done === 0 && (
+              <>
+                {' · '}
+                <button type="button" className="link-button" onClick={() => onOpen('exempel')}>
+                  Exempel
+                </button>
+              </>
+            )}
           </span>
         </p>
       )}
     </main>
+  )
+}
+
+/** Länken till exemplet på en quizfråga (QuizIntro). */
+function ExampleLink({ onOpen }: { onOpen: (target: HomeTarget) => void }) {
+  return (
+    <button type="button" className="link-button home-card__link" onClick={() => onOpen('exempel')}>
+      Exempel: så ser en quizfråga ut
+    </button>
   )
 }
 

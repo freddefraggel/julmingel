@@ -62,7 +62,14 @@ describe('Hem innan start', () => {
       'Avslöjande',
     ])
     expect(screen.getByText('Kvällen börjar snart')).toBeInTheDocument()
-    expect(screen.queryAllByRole('button')).toEqual([])
+    // Bara länken till exemplet på en quizfråga.
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Exempel: så ser en quizfråga ut'])
+  })
+
+  it('länkar till exemplet på en quizfråga under Musikquiz', () => {
+    const onOpen = home({ stage: 'lobby' })
+    fireEvent.click(screen.getByRole('button', { name: 'Exempel: så ser en quizfråga ut' }))
+    expect(onOpen).toHaveBeenCalledWith('exempel')
   })
 
   it('visar kvällens namn ovanför välkomsten', () => {

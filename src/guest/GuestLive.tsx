@@ -10,6 +10,7 @@ import { Guess } from './Guess'
 import { HomeAfter } from './HomeAfter'
 import { Leaderboard } from './Leaderboard'
 import { GuestMessage } from './GuestMessage'
+import { QuizIntro } from './QuizIntro'
 import { useQuizLayer } from './QuizLayer'
 import { Rate } from './Rate'
 import { Review } from './Review'
@@ -160,6 +161,8 @@ export function GuestLive({ eventId, uid, guest: initialGuest }: Props) {
           notes={notes}
           onBack={() => setView('home')}
         />
+      ) : view === 'exempel' ? (
+        <QuizIntro config={config} onBack={() => setView('home')} />
       ) : view === 'glogger' ? (
         <Gloggs gloggs={config?.gloggs} guestClass={guest.class} onBack={() => setView('home')} />
       ) : (
